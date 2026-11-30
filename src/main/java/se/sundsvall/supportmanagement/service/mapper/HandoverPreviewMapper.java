@@ -217,19 +217,14 @@ public class HandoverPreviewMapper {
 			.toList());
 		final var targetLabelsByPath = toLabelsByPath(targetLabels);
 
-		final var activeTargets = ofNullable(targetLabels).orElse(emptyList()).stream()
-			.filter(not(MetadataLabelEntity::isDeprecated))
-			.map(label -> new TargetLabel(label, toLabelCandidate(label, targetLabelsByPath)))
-			.toList();
-
-		final var sortedCandidates = activeTargets.stream()
-			.map(TargetLabel::candidate)
+		final var sortedCandidates = toLabelCandidates(targetLabels).stream()
 			.sorted(comparing(LabelCandidate::getResourcePath, RESOURCE_PATH_COMPARATOR))
 			.toList();
 
-		final var matchableCandidates = activeTargets.stream()
-			.filter(target -> isClassificationLabel(target.label()))
-			.map(target -> new MatchableCandidate(target.candidate(), toClassificationPath(target.label(), targetLabelsByPath)))
+		final var matchableCandidates = ofNullable(targetLabels).orElse(emptyList()).stream()
+			.filter(not(MetadataLabelEntity::isDeprecated))
+			.filter(LabelSuggestionMatcher::isClassificationLabel)
+			.map(label -> new MatchableCandidate(toLabelCandidate(label, targetLabelsByPath), toClassificationPath(label, targetLabelsByPath)))
 			.toList();
 
 		final var mappings = errandLabels.stream()
@@ -254,12 +249,6 @@ public class HandoverPreviewMapper {
 			.withSuggestedTargetId(match.suggestedTargetId())
 			.withMatchReason(match.reason())
 			.withMatchCandidates(match.candidates());
-	}
-
-	/**
-	 * A non-deprecated target label together with the candidate it is offered as.
-	 */
-	private record TargetLabel(MetadataLabelEntity label, LabelCandidate candidate) {
 	}
 
 	/**

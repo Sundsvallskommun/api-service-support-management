@@ -128,7 +128,8 @@ public final class LabelSuggestionMatcher {
 		}
 
 		// Several candidates with an identical classification path (the same category and type under different roots) are
-		// as good as one another, so they are left to the ranking below, where they tie at the top
+		// as good as one another on their segments, so they are left to the ranking below, where only their display names can
+		// tell them apart
 		final var ranked = safeCandidates.stream()
 			.map(candidate -> {
 				final var segmentAlignment = align(source.segments(), candidate.path().segments());
