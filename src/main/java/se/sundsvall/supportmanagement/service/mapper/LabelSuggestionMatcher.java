@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.lang3.StringUtils;
 import se.sundsvall.supportmanagement.api.model.handover.LabelCandidate;
 import se.sundsvall.supportmanagement.api.model.handover.MatchReason;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
@@ -71,6 +72,22 @@ public final class LabelSuggestionMatcher {
 			.map(MetadataLabelEntity::getClassification)
 			.filter(classification -> CI.equalsAny(classification, CLASSIFICATION_CATEGORY, CLASSIFICATION_TYPE))
 			.isPresent();
+	}
+
+	/**
+	 * Whether none of the given labels lies below the label in the tree, that is has a resource path starting with that of
+	 * the label. A label without a path counts as a leaf.
+	 */
+	public static boolean isLeafAmong(final MetadataLabelEntity label, final List<MetadataLabelEntity> labels) {
+		return ofNullable(label)
+			.map(MetadataLabelEntity::getResourcePath)
+			.filter(StringUtils::isNotBlank)
+			.map(path -> path.toLowerCase(ROOT) + RESOURCE_PATH_SEPARATOR)
+			.map(prefix -> ofNullable(labels).orElse(emptyList()).stream()
+				.map(MetadataLabelEntity::getResourcePath)
+				.filter(StringUtils::isNotBlank)
+				.noneMatch(path -> path.toLowerCase(ROOT).startsWith(prefix)))
+			.orElse(true);
 	}
 
 	/**

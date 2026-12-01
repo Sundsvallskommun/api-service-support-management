@@ -277,14 +277,12 @@ class HandoverPreviewServiceTest {
 		assertThat(result.getMappingRequired().getClassification().getSuggestedCategory()).isEqualTo("SUPPORT_CASE");
 		assertThat(result.getMappingRequired().getClassification().getSuggestedType()).isEqualTo("OTHER_ISSUES");
 
-		// mappingRequired - labels (exact matches on the classification paths ACCESS and ACCESS/KEYCARD, resolved among the
-		// labels of the errand, although only the target has a root)
+		// mappingRequired - labels (only the leaf ACCESS/KEYCARD is mapped, an exact match on its classification path, resolved
+		// among the labels of the errand, although only the target has a root)
 		assertThat(result.getMappingRequired().getLabels().getCandidates()).extracting(LabelCandidate::getId).containsExactly("uuid-root", "uuid-access", "uuid-b");
 		assertThat(result.getMappingRequired().getLabels().getMappings())
 			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
-			.containsExactly(
-				tuple("uuid-c", "uuid-access", MatchReason.RESOURCE_PATH_MATCH),
-				tuple("uuid-a", "uuid-b", MatchReason.RESOURCE_PATH_MATCH));
+			.containsExactly(tuple("uuid-a", "uuid-b", MatchReason.RESOURCE_PATH_MATCH));
 		assertThat(result.getMappingRequired().getLabels().getMappings()).allSatisfy(mapping -> assertThat(mapping.getMatchCandidates()).isEmpty());
 
 		// mappingRequired - contactReason (suggested via exact match)

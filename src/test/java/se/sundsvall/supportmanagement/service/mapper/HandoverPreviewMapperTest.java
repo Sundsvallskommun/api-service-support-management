@@ -331,13 +331,34 @@ class HandoverPreviewMapperTest {
 			.extracting(LabelCandidate::getDisplayNameChain)
 			.containsExactly(List.of("Rot", "Faktura", "Annat"));
 
-		// Only the source labels classifying the errand are mapped, ordered by resource path
+		// Only the leaf among the source labels classifying the errand is mapped: the subtype below it does not classify
 		assertThat(group.getMappings())
 			.extracting(LabelMapping::getSourceId, LabelMapping::getSourceDisplayName, LabelMapping::getSourceResourcePath, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
-			.containsExactly(
-				tuple("s-cat", "Faktura", "FAKTURA", "t-cat", MatchReason.RESOURCE_PATH_MATCH),
-				tuple("s-type", "Annat", "FAKTURA/ANNAT", "t-type", MatchReason.RESOURCE_PATH_MATCH));
+			.containsExactly(tuple("s-type", "Annat", "FAKTURA/ANNAT", "t-type", MatchReason.RESOURCE_PATH_MATCH));
 		assertThat(group.getMappings()).allSatisfy(mapping -> assertThat(mapping.getMatchCandidates()).isEmpty());
+	}
+
+	@Test
+	void toLabelMappingGroupMapsEveryLeafOfTheClassificationAndNoneOfTheirAncestors() {
+		// CATEGORY/TYPE-1/TYPE-2 and a second branch CATEGORY/TYPE-3: the leaves TYPE-2 and TYPE-3 are mapped
+		final var sourceLabels = List.of(
+			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
+			label("s-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
+			label("s-type-2", "TYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("s-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
+		final var targetLabels = List.of(
+			label("t-cat", "CATEGORY", "Faktura", "FAKTURA"),
+			label("t-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
+			label("t-type-2", "TYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("t-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels);
+
+		assertThat(group.getMappings())
+			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
+			.containsExactly(
+				tuple("s-type-2", "t-type-2", MatchReason.RESOURCE_PATH_MATCH),
+				tuple("s-type-3", "t-type-3", MatchReason.RESOURCE_PATH_MATCH));
 	}
 
 	@Test
