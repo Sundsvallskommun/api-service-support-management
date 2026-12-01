@@ -22,7 +22,7 @@ public class LabelMapping {
 	@Schema(description = "Reason the target was suggested, or null if no candidate matched. BEST_EFFORT without a suggestedTargetId means several candidates matched equally well")
 	private MatchReason matchReason;
 
-	@Schema(description = "The best effort candidates, ranked with the best match first. Only present when matchReason is BEST_EFFORT")
+	@Schema(description = "The best effort candidates, ranked with the best match first. Empty unless matchReason is BEST_EFFORT")
 	private List<LabelCandidate> matchCandidates;
 
 	public static LabelMapping create() {

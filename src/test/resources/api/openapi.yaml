@@ -28150,7 +28150,7 @@ components:
         matchCandidates:
           type: array
           description: "The best effort candidates, ranked with the best match first.\
-            \ Only present when matchReason is BEST_EFFORT"
+            \ Empty unless matchReason is BEST_EFFORT"
           items:
             $ref: "#/components/schemas/LabelCandidate"
     LabelMappingGroup:
