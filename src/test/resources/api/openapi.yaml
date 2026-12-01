@@ -28156,7 +28156,8 @@ components:
     LabelMappingGroup:
       type: object
       description: "Label mapping section: the selectable target labels shared by\
-        \ every mapping, plus one mapping suggestion per source label"
+        \ every mapping, plus one mapping suggestion per leaf among the CATEGORY and\
+        \ TYPE labels of the source errand"
       properties:
         candidates:
           type: array
@@ -28166,8 +28167,10 @@ components:
             $ref: "#/components/schemas/LabelCandidate"
         mappings:
           type: array
-          description: "Mapping suggestions, one entry per source label. Always present,\
-            \ may be empty"
+          description: "Mapping suggestions, one entry per leaf among the CATEGORY\
+            \ and TYPE labels of the source errand. Its ancestors need no mapping\
+            \ of their own, since the target errand is given the ancestors of every\
+            \ label it is set with. Always present, may be empty"
           items:
             $ref: "#/components/schemas/LabelMapping"
       required:

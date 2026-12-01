@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static se.sundsvall.supportmanagement.api.model.handover.MatchReason.BEST_EFFORT;
 import static se.sundsvall.supportmanagement.api.model.handover.MatchReason.RESOURCE_PATH_MATCH;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.isClassificationLabel;
+import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.isLeafAmong;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.match;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toClassificationPath;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toDisplayNameChain;
@@ -358,6 +359,28 @@ class LabelSuggestionMatcherTest {
 			Arguments.of(MetadataLabelEntity.create().withClassification("type"), true),
 			Arguments.of(MetadataLabelEntity.create().withClassification("SUBTYPE"), false),
 			Arguments.of(MetadataLabelEntity.create().withClassification(CLASS), false));
+	}
+
+	@ParameterizedTest
+	@MethodSource("isLeafAmongArguments")
+	void isLeafAmongOnlyWithoutALabelBelow(final MetadataLabelEntity label, final List<MetadataLabelEntity> labels, final boolean expected) {
+		assertThat(isLeafAmong(label, labels)).isEqualTo(expected);
+	}
+
+	private static Stream<Arguments> isLeafAmongArguments() {
+		final var category = label("cat", CATEGORY, "Faktura", "FAKTURA");
+		final var type = label("type", TYPE, "Annat", "FAKTURA/ANNAT");
+		final var labels = List.of(category, type, label("sibling", CATEGORY, "Fakturor", "FAKTURA2"));
+		return Stream.of(
+			Arguments.of(category, labels, false),
+			Arguments.of(type, labels, true),
+			// FAKTURA2 starts like FAKTURA but is not below it
+			Arguments.of(category, List.of(category, label("sibling", CATEGORY, "Fakturor", "FAKTURA2")), true),
+			Arguments.of(category, List.of(category, label("type", TYPE, "Annat", "faktura/annat")), false),
+			Arguments.of(category, List.of(category, MetadataLabelEntity.create()), true),
+			Arguments.of(category, null, true),
+			Arguments.of(MetadataLabelEntity.create(), labels, true),
+			Arguments.of(null, labels, true));
 	}
 
 	@Test

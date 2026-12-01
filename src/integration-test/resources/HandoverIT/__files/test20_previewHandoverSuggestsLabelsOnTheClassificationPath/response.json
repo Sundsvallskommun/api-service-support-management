@@ -91,14 +91,6 @@
 			],
 			"mappings": [
 				{
-					"sourceId": "a8fe832f-77a7-4906-9a97-ac5cbd73dbe7",
-					"sourceDisplayName": "CATEGORY-DISPLAY-NAME-1",
-					"sourceResourcePath": "CATEGORY-1",
-					"suggestedTargetId": "aa980000-0000-0000-0000-000000000002",
-					"matchReason": "RESOURCE_PATH_MATCH",
-					"matchCandidates": []
-				},
-				{
 					"sourceId": "cd99569f-6b6d-4d7a-b04c-9ae528be8258",
 					"sourceDisplayName": "TYPE-DISPLAY-NAME-1",
 					"sourceResourcePath": "CATEGORY-1/TYPE-1",

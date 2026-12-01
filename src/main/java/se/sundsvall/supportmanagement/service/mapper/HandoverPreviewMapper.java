@@ -39,6 +39,7 @@ import static se.sundsvall.supportmanagement.api.model.handover.MatchReason.DISP
 import static se.sundsvall.supportmanagement.api.model.handover.MatchReason.NAME_EXACT;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.RESOURCE_PATH_COMPARATOR;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.isClassificationLabel;
+import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.isLeafAmong;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toClassificationPath;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toDisplayNameChain;
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toLabelsByPath;
@@ -184,9 +185,11 @@ public class HandoverPreviewMapper {
 
 	/**
 	 * Builds the label mapping section: the shared candidate pool (every non-deprecated target label, always present) plus
-	 * one mapping per source label that classifies the errand, that is has classification {@code CATEGORY} or
-	 * {@code TYPE}. Source labels with any other classification serve other purposes and are left out. The pool is present
-	 * even when the source errand has no labels.
+	 * one mapping per leaf among the source labels that classify the errand, that is have classification {@code CATEGORY}
+	 * or {@code TYPE}. A leaf is a classification label with no other classification label of the errand below it: its
+	 * ancestors need no mapping of their own, since the errand created by the handover is given the ancestors of every
+	 * label it is set with. Source labels with any other classification serve other purposes and are left out. The pool is
+	 * present even when the source errand has no labels.
 	 *
 	 * <p>
 	 * Each mapping's auto-suggested target is matched by {@link LabelSuggestionMatcher} against the target labels that
@@ -227,8 +230,15 @@ public class HandoverPreviewMapper {
 			.map(label -> new MatchableCandidate(toLabelCandidate(label, targetLabelsByPath), toClassificationPath(label, targetLabelsByPath)))
 			.toList();
 
-		final var mappings = errandLabels.stream()
+		final var classificationLabels = errandLabels.stream()
 			.filter(label -> isClassificationLabel(label.getMetadataLabel()))
+			.toList();
+		final var classificationMetadataLabels = classificationLabels.stream()
+			.map(ErrandLabelEmbeddable::getMetadataLabel)
+			.toList();
+
+		final var mappings = classificationLabels.stream()
+			.filter(label -> isLeafAmong(label.getMetadataLabel(), classificationMetadataLabels))
 			.map(label -> toLabelMapping(label, sourceLabelsByPath, matchableCandidates))
 			.sorted(comparing(LabelMapping::getSourceResourcePath, RESOURCE_PATH_COMPARATOR))
 			.toList();
