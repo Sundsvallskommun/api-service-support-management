@@ -235,7 +235,7 @@ public class HandoverPreviewMapper {
 
 		final var mappings = labelsBelowRoot.stream()
 			.filter(label -> isLeafAmong(label.getMetadataLabel(), metadataLabelsBelowRoot))
-			.map(label -> toLabelMapping(label, sourceLabelRoot, matchableCandidates, isNotBlank(targetLabelRoot)))
+			.map(label -> toLabelMapping(label, toRelativePath(label.getMetadataLabel(), sourceLabelRoot), isNotBlank(sourceLabelRoot), matchableCandidates, isNotBlank(targetLabelRoot)))
 			.sorted(comparing(LabelMapping::getSourceResourcePath, RESOURCE_PATH_COMPARATOR))
 			.toList();
 
@@ -244,9 +244,13 @@ public class HandoverPreviewMapper {
 			.withMappings(mappings);
 	}
 
-	private static LabelMapping toLabelMapping(final ErrandLabelEmbeddable label, final String sourceLabelRoot, final List<MatchableCandidate> matchableCandidates, final boolean targetRootGiven) {
+	/**
+	 * Maps a label of the errand that lies below the source root, and so has a metadata label, to its mapping suggestion.
+	 */
+	private static LabelMapping toLabelMapping(final ErrandLabelEmbeddable label, final String sourceRelativePath, final boolean sourceRootGiven, final List<MatchableCandidate> matchableCandidates,
+		final boolean targetRootGiven) {
 		final var source = label.getMetadataLabel();
-		final var match = LabelSuggestionMatcher.match(toRelativePath(source, sourceLabelRoot), isNotBlank(sourceLabelRoot), matchableCandidates, targetRootGiven);
+		final var match = LabelSuggestionMatcher.match(sourceRelativePath, sourceRootGiven, matchableCandidates, targetRootGiven);
 
 		return LabelMapping.create()
 			.withSourceId(label.getMetadataLabelId())
