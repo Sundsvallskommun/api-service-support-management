@@ -7,7 +7,7 @@ import java.util.Objects;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-@Schema(description = "Label mapping section: the selectable target labels shared by every mapping, plus one mapping suggestion per leaf among the CATEGORY and TYPE labels of the source errand")
+@Schema(description = "Label mapping section: the selectable target labels shared by every mapping, plus one mapping suggestion per leaf among the labels of the source errand below the source label root")
 public class LabelMappingGroup {
 
 	@ArraySchema(arraySchema = @Schema(description = "All selectable labels in the target namespace, shared by every mapping. Always present, may be empty", requiredMode = REQUIRED),
@@ -15,7 +15,7 @@ public class LabelMappingGroup {
 	private List<LabelCandidate> candidates;
 
 	@ArraySchema(arraySchema = @Schema(
-		description = "Mapping suggestions, one entry per leaf among the CATEGORY and TYPE labels of the source errand. Its ancestors need no mapping of their own, since the target errand is given the ancestors of every label it is set with. Always present, may be empty",
+		description = "Mapping suggestions, one entry per leaf among the labels of the source errand below the source label root. Its ancestors need no mapping of their own, since the target errand is given the ancestors of every label it is set with. Always present, may be empty",
 		requiredMode = REQUIRED),
 		schema = @Schema(implementation = LabelMapping.class))
 	private List<LabelMapping> mappings;

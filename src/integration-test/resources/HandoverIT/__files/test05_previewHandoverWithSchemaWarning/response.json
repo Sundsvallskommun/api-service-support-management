@@ -142,6 +142,65 @@
 					]
 				},
 				{
+					"id": "aa970000-0000-0000-0000-000000000001",
+					"displayName": "Kontaktcenter",
+					"resourcePath": "KC",
+					"displayNameChain": [
+						"Kontaktcenter"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000002",
+					"displayName": "Behörighet",
+					"resourcePath": "KC/BEHORIGHET",
+					"displayNameChain": [
+						"Kontaktcenter",
+						"Behörighet"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000006",
+					"displayName": "Lösenord",
+					"resourcePath": "KC/BEHORIGHET/LOSENORD",
+					"displayNameChain": [
+						"Kontaktcenter",
+						"Behörighet",
+						"Lösenord"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000003",
+					"displayName": "Nyckelkort",
+					"resourcePath": "KC/BEHORIGHET/NYCKELKORT",
+					"displayNameChain": [
+						"Kontaktcenter",
+						"Behörighet",
+						"Nyckelkort"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000004",
+					"displayName": "Borttappat",
+					"resourcePath": "KC/BEHORIGHET/NYCKELKORT/BORTTAPPAT",
+					"displayNameChain": [
+						"Kontaktcenter",
+						"Behörighet",
+						"Nyckelkort",
+						"Borttappat"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000005",
+					"displayName": "Trasigt",
+					"resourcePath": "KC/BEHORIGHET/NYCKELKORT/TRASIGT",
+					"displayNameChain": [
+						"Kontaktcenter",
+						"Behörighet",
+						"Nyckelkort",
+						"Trasigt"
+					]
+				},
+				{
 					"id": "5940c8c8-d84a-4144-b650-313356ad1333",
 					"displayName": "SOME_CATEGORY_1",
 					"resourcePath": "LABEL-1",

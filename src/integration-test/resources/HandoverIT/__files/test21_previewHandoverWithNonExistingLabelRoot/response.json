@@ -1,0 +1,5 @@
+{
+	"title": "Bad Request",
+	"status": 400,
+	"detail": "Label root 'NON-EXISTING-ROOT' does not exist in namespace 'NAMESPACE-HANDOVER' for municipality '2281'"
+}

@@ -21,6 +21,7 @@
 		<tika-core.version>4.2.0</tika-core.version>
 		<flipkart.zjsonpatch.version>0.4.16</flipkart.zjsonpatch.version>
 		<commons-validator.version>1.11.0</commons-validator.version>
+		<commons-text.version>1.15.0</commons-text.version>
 		<archunit.version>1.5.1</archunit.version>
 		<generated-sources-path>${project.build.directory}/generated-sources</generated-sources-path>
 		<generated-sources-java-path>src/main/java</generated-sources-java-path>
@@ -76,6 +77,12 @@
 			<groupId>commons-validator</groupId>
 			<artifactId>commons-validator</artifactId>
 			<version>${commons-validator.version}</version>
+		</dependency>
+		<dependency>
+			<!-- Levenshtein distance for the label suggestions of a handover preview -->
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-text</artifactId>
+			<version>${commons-text.version}</version>
 		</dependency>
 		<dependency>
 			<!-- Necessary for the mime-type detection in ServiceUtil -->

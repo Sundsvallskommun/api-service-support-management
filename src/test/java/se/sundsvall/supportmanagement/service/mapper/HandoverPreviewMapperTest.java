@@ -308,51 +308,48 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
-	void toLabelMappingGroupKeepsEveryTargetLabelInThePoolButMapsOnlyClassificationLabels() {
+	void toLabelMappingGroupMatchesTheLeavesBelowTheSourceRootOnThePathsBelowTheRoots() {
 		final var sourceLabels = List.of(
-			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
-			label("s-type", "TYPE", "Annat", "FAKTURA/ANNAT"),
-			label("s-sub", "SUBTYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("s-access", "CLASS", "Behörighet", "ACCESS"),
+			label("s-keycard", "TYPE", "Nyckelkort", "ACCESS/KEYCARD"),
 			label("s-other", "PURPOSE", "Annat syfte", "OTHER"));
 		final var targetLabels = List.of(
-			label("t-root", "CLASS", "Rot", "ROOT"),
-			label("t-cat", "CATEGORY", "Faktura", "ROOT/FAKTURA"),
-			label("t-type", "TYPE", "Annat", "ROOT/FAKTURA/ANNAT"),
-			label("t-sub", "SUBTYPE", "Papper", "ROOT/FAKTURA/ANNAT/PAPPER"),
-			label("t-other", "PURPOSE", "Annat syfte", "OTHER"));
-		final var errand = errandWithLabels(sourceLabels);
+			label("t-support", "CLASS", "Support", "SUPPORT"),
+			label("t-access", "CATEGORY", "Behörighet", "SUPPORT/ACCESS"),
+			label("t-keycard", "TYPE", "Nyckelkort", "SUPPORT/ACCESS/KEYCARD"),
+			label("t-badge", "TYPE", "Bricka", "SUPPORT/ACCESS/BADGE"),
+			label("t-outside", "TYPE", "Nyckelkort", "OTHER/KEYCARD"));
 
-		final var group = toLabelMappingGroup(errand, targetLabels);
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, "ACCESS", "support/access");
 
-		// The pool holds every target label, the root and the labels for other purposes included
+		// The pool holds every target label, those outside the target root included
 		assertThat(group.getCandidates()).extracting(LabelCandidate::getId)
-			.containsExactly("t-other", "t-root", "t-cat", "t-type", "t-sub");
-		assertThat(group.getCandidates()).filteredOn(candidate -> "t-type".equals(candidate.getId()))
+			.containsExactly("t-outside", "t-support", "t-access", "t-badge", "t-keycard");
+		assertThat(group.getCandidates()).filteredOn(candidate -> "t-keycard".equals(candidate.getId()))
 			.extracting(LabelCandidate::getDisplayNameChain)
-			.containsExactly(List.of("Rot", "Faktura", "Annat"));
+			.containsExactly(List.of("Support", "Behörighet", "Nyckelkort"));
 
-		// Only the leaf among the source labels classifying the errand is mapped: the subtype below it does not classify
+		// Only the leaf below the source root is mapped: not the root itself, nor the label outside it
 		assertThat(group.getMappings())
 			.extracting(LabelMapping::getSourceId, LabelMapping::getSourceDisplayName, LabelMapping::getSourceResourcePath, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
-			.containsExactly(tuple("s-type", "Annat", "FAKTURA/ANNAT", "t-type", MatchReason.RESOURCE_PATH_MATCH));
-		assertThat(group.getMappings()).allSatisfy(mapping -> assertThat(mapping.getMatchCandidates()).isEmpty());
+			.containsExactly(tuple("s-keycard", "Nyckelkort", "ACCESS/KEYCARD", "t-keycard", MatchReason.RESOURCE_PATH_MATCH));
+		assertThat(group.getMappings().getFirst().getMatchCandidates()).isEmpty();
 	}
 
 	@Test
-	void toLabelMappingGroupMapsEveryLeafOfTheClassificationAndNoneOfTheirAncestors() {
-		// CATEGORY/TYPE-1/TYPE-2 and a second branch CATEGORY/TYPE-3: the leaves TYPE-2 and TYPE-3 are mapped
+	void toLabelMappingGroupWithoutRootsMapsEveryLeafOnTheWholePath() {
 		final var sourceLabels = List.of(
 			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
 			label("s-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
-			label("s-type-2", "TYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("s-type-2", "SUBTYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
 			label("s-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
 		final var targetLabels = List.of(
 			label("t-cat", "CATEGORY", "Faktura", "FAKTURA"),
 			label("t-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
-			label("t-type-2", "TYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("t-type-2", "SUBTYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
 			label("t-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
 
-		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels);
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
 
 		assertThat(group.getMappings())
 			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
@@ -362,49 +359,33 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
-	void toLabelMappingGroupReturnsRankedBestEffortCandidatesWithoutSuggestionWhenTied() {
+	void toLabelMappingGroupReturnsTheNearestCandidatesWithoutSuggestionWhenNothingMatchesExactly() {
 		final var sourceLabels = List.of(
 			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
 			label("s-type", "TYPE", "Annat", "FAKTURA/ANNAT"));
 		final var targetLabels = List.of(
-			label("t-it", "CATEGORY", "IT", "IT"),
-			label("t-it-annat", "TYPE", "Övrigt", "IT/ANNAT"),
-			label("t-eko", "CATEGORY", "Ekonomi", "EKONOMI"),
-			label("t-eko-annat", "TYPE", "Övrigt", "EKONOMI/ANNAT"));
-		final var errand = errandWithLabels(sourceLabels);
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-cat", "CATEGORY", "Faktura", "ROOT/FAKTURA"),
+			label("t-ann", "TYPE", "Ann", "ROOT/FAKTURA/ANN"),
+			label("t-anna", "TYPE", "Anna", "ROOT/FAKTURA/ANNA"));
 
-		final var mapping = mappingOf(toLabelMappingGroup(errand, targetLabels), "s-type");
+		final var mapping = mappingOf(toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, "ROOT"), "s-type");
 
 		assertThat(mapping.getSuggestedTargetId()).isNull();
 		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
-		assertThat(mapping.getMatchCandidates()).containsExactly(
-			LabelCandidate.create().withId("t-eko-annat").withDisplayName("Övrigt").withResourcePath("EKONOMI/ANNAT").withDisplayNameChain(List.of("Ekonomi", "Övrigt")),
-			LabelCandidate.create().withId("t-it-annat").withDisplayName("Övrigt").withResourcePath("IT/ANNAT").withDisplayNameChain(List.of("IT", "Övrigt")));
+		assertThat(mapping.getMatchCandidates()).extracting(LabelCandidate::getId).containsExactly("t-anna", "t-ann", "t-cat");
+		assertThat(mapping.getMatchCandidates().getFirst())
+			.isEqualTo(LabelCandidate.create().withId("t-anna").withDisplayName("Anna").withResourcePath("ROOT/FAKTURA/ANNA").withDisplayNameChain(List.of("Rot", "Faktura", "Anna")));
 	}
 
 	@Test
-	void toLabelMappingGroupSuggestsSingleBestEffortCandidate() {
-		final var sourceLabels = List.of(
-			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
-			label("s-type", "TYPE", "Annat", "FAKTURA/ANNAT"));
-		final var targetLabels = List.of(
-			label("t-cat", "CATEGORY", "Faktura", "FAKTURA"),
-			label("t-type", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
-		final var errand = errandWithLabels(sourceLabels);
-
-		final var mapping = mappingOf(toLabelMappingGroup(errand, targetLabels), "s-type");
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("t-cat");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
-		assertThat(mapping.getMatchCandidates()).extracting(LabelCandidate::getId).containsExactly("t-cat");
-	}
-
-	@Test
-	void toLabelMappingGroupLeavesSuggestionNullWhenNothingMatches() {
+	void toLabelMappingGroupLeavesSuggestionNullWhenNoTargetLabelIsBelowTheTargetRoot() {
 		final var sourceLabels = List.of(label("s-cat", "CATEGORY", "Faktura", "FAKTURA"));
-		final var targetLabels = List.of(label("t-cat", "CATEGORY", "IT", "IT"));
+		final var targetLabels = List.of(
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-other", "CATEGORY", "Faktura", "OTHER/FAKTURA"));
 
-		final var mapping = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels).getMappings().getFirst();
+		final var mapping = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, "ROOT").getMappings().getFirst();
 
 		assertThat(mapping.getSuggestedTargetId()).isNull();
 		assertThat(mapping.getMatchReason()).isNull();
@@ -412,26 +393,35 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
-	void toLabelMappingGroupDoesNotMatchDeprecatedOrOtherTargetLabels() {
-		// The deprecated label is left out everywhere; the label for another purpose stays in the pool but is never matched
+	void toLabelMappingGroupDoesNotMatchDeprecatedTargetLabels() {
 		final var sourceLabels = List.of(label("s-cat", "CATEGORY", "Faktura", "FAKTURA"));
 		final var targetLabels = List.of(
 			label("t-deprecated", "CATEGORY", "Faktura", "FAKTURA").withDeprecated(true),
-			label("t-other", "PURPOSE", "Faktura", "OTHER/FAKTURA"));
+			label("t-other", "CATEGORY", "Fakturor", "FAKTUROR"));
 
-		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels);
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
 
 		assertThat(group.getCandidates()).extracting(LabelCandidate::getId).containsExactly("t-other");
 		assertThat(group.getMappings().getFirst().getSuggestedTargetId()).isNull();
-		assertThat(group.getMappings().getFirst().getMatchReason()).isNull();
+		assertThat(group.getMappings().getFirst().getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
+		assertThat(group.getMappings().getFirst().getMatchCandidates()).extracting(LabelCandidate::getId).containsExactly("t-other");
+	}
+
+	@Test
+	void toLabelMappingGroupMapsNothingWhenTheErrandCarriesOnlyTheSourceRoot() {
+		final var sourceLabels = List.of(label("s-access", "CLASS", "Behörighet", "ACCESS"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), List.of(label("t-access", "CLASS", "Behörighet", "ACCESS")), "ACCESS", null);
+
+		assertThat(group.getMappings()).isEmpty();
 	}
 
 	@Test
 	void toLabelMappingGroupLeavesOutSourceLabelsWithoutMetadataLabel() {
-		// The lazy metadataLabel association is only populated by Hibernate on load, so its classification is unknown here
+		// The lazy metadataLabel association is only populated by Hibernate on load, so its path is unknown here
 		final var errand = ErrandEntity.create().withLabels(List.of(ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a")));
 
-		final var group = toLabelMappingGroup(errand, List.of(label("t-cat", "CATEGORY", "Faktura", "FAKTURA")));
+		final var group = toLabelMappingGroup(errand, List.of(label("t-cat", "CATEGORY", "Faktura", "FAKTURA")), null, null);
 
 		assertThat(group.getCandidates()).hasSize(1);
 		assertThat(group.getMappings()).isEmpty();
@@ -440,7 +430,7 @@ class HandoverPreviewMapperTest {
 	@Test
 	void toLabelMappingGroupWithNullLabels() {
 		// The group is always present; with no source labels and no target labels both inner lists are empty
-		final var group = toLabelMappingGroup(ErrandEntity.create(), null);
+		final var group = toLabelMappingGroup(ErrandEntity.create(), null, null, null);
 
 		assertThat(group.getCandidates()).isEmpty();
 		assertThat(group.getMappings()).isEmpty();
@@ -457,7 +447,7 @@ class HandoverPreviewMapperTest {
 			MetadataLabelEntity.create().withId("fruit").withResourcePath("Fruit"),
 			MetadataLabelEntity.create().withId("none"));
 
-		final var sorted = toLabelMappingGroup(ErrandEntity.create(), targetLabels).getCandidates();
+		final var sorted = toLabelMappingGroup(ErrandEntity.create(), targetLabels, null, null).getCandidates();
 
 		assertThat(sorted).extracting(LabelCandidate::getResourcePath)
 			.containsExactly("Fruit", "fruit/apple", "fruit-basket", null);
@@ -469,7 +459,7 @@ class HandoverPreviewMapperTest {
 			label("b", "CATEGORY", "Beta", "CATEGORY-2"),
 			label("a", "CATEGORY", "Alpha", "CATEGORY-1"));
 
-		final var mappings = toLabelMappingGroup(errandWithLabels(sourceLabels), List.of()).getMappings();
+		final var mappings = toLabelMappingGroup(errandWithLabels(sourceLabels), List.of(), null, null).getMappings();
 
 		assertThat(mappings).extracting(LabelMapping::getSourceId).containsExactly("a", "b");
 	}
@@ -481,21 +471,6 @@ class HandoverPreviewMapperTest {
 			.withDisplayName(displayName)
 			.withResourceName(resourcePath.substring(resourcePath.lastIndexOf('/') + 1))
 			.withResourcePath(resourcePath);
-	}
-
-	@Test
-	void toLabelMappingGroupResolvesTheClassificationPathAmongTheLabelsOfTheErrand() {
-		// The errand carries only its type, not the category above it: the classification path of the type is then the type
-		// alone, which is no exact match on FAKTURA/ANNAT but a best effort one
-		final var targetLabels = List.of(
-			label("t-cat", "CATEGORY", "Faktura", "FAKTURA"),
-			label("t-type", "TYPE", "Annat", "FAKTURA/ANNAT"));
-		final var errand = errandWithLabels(List.of(label("s-type", "TYPE", "Annat", "FAKTURA/ANNAT")));
-
-		final var mapping = mappingOf(toLabelMappingGroup(errand, targetLabels), "s-type");
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("t-type");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
 	}
 
 	private static LabelMapping mappingOf(final LabelMappingGroup group, final String sourceId) {
