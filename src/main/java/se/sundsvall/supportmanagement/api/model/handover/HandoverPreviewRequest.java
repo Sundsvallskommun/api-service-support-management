@@ -22,10 +22,13 @@ public class HandoverPreviewRequest {
 	@ValidMunicipalityId
 	private String targetMunicipalityId;
 
-	@Schema(description = "Resource path of the label in the source namespace below which the labels of the errand are mapped. Labels of the errand outside it get no mapping. Left out, every label of the errand is mapped", examples = "ACCESS")
+	@Schema(
+		description = "Resource path of the label in the source namespace below which the labels of the errand are mapped. Labels of the errand outside it get no mapping. Left out, every label of the errand is mapped, and its resource path is compared both whole and without its top element",
+		examples = "ACCESS")
 	private String sourceLabelRoot;
 
-	@Schema(description = "Resource path of the label in the target namespace below which the source labels are matched. The paths below the two roots are compared, without the roots themselves. Left out, every label of the target namespace is matched",
+	@Schema(
+		description = "Resource path of the label in the target namespace below which the source labels are matched. The paths below the two roots are compared, without the roots themselves. Left out, every label of the target namespace is matched, and its resource path is compared both whole and without its top element",
 		examples = "SUPPORT/ACCESS")
 	private String targetLabelRoot;
 

@@ -359,6 +359,31 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
+	void toLabelMappingGroupWithoutRootsMatchesAcrossDifferentOrMissingTopElements() {
+		// The source has the root KC, the target the root ROOT; a second source tree has no root at all
+		final var sourceLabels = List.of(
+			label("s-kc", "CLASS", "Kontaktcenter", "KC"),
+			label("s-access", "CATEGORY", "Behörighet", "KC/ACCESS"),
+			label("s-keycard", "TYPE", "Nyckelkort", "KC/ACCESS/KEYCARD"),
+			label("s-faktura", "CATEGORY", "Faktura", "FAKTURA"),
+			label("s-annat", "TYPE", "Annat", "FAKTURA/ANNAT"));
+		final var targetLabels = List.of(
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-access", "CATEGORY", "Behörighet", "ROOT/ACCESS"),
+			label("t-keycard", "TYPE", "Nyckelkort", "ROOT/ACCESS/KEYCARD"),
+			label("t-faktura", "CATEGORY", "Faktura", "ROOT/FAKTURA"),
+			label("t-annat", "TYPE", "Annat", "ROOT/FAKTURA/ANNAT"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
+
+		assertThat(group.getMappings())
+			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
+			.containsExactly(
+				tuple("s-annat", "t-annat", MatchReason.RESOURCE_PATH_MATCH),
+				tuple("s-keycard", "t-keycard", MatchReason.RESOURCE_PATH_MATCH));
+	}
+
+	@Test
 	void toLabelMappingGroupReturnsTheNearestCandidatesWithoutSuggestionWhenNothingMatchesExactly() {
 		final var sourceLabels = List.of(
 			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),

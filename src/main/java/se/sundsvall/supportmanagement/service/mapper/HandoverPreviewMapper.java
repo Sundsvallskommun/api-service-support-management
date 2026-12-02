@@ -43,7 +43,8 @@ import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatch
 import static se.sundsvall.supportmanagement.service.mapper.LabelSuggestionMatcher.toRelativePath;
 
 /**
- * Pure (side-effect free) mappers building the parts of a {@link se.sundsvall.supportmanagement.api.model.handover.HandoverPreview}.
+ * Pure (side-effect free) mappers building the parts of a
+ * {@link se.sundsvall.supportmanagement.api.model.handover.HandoverPreview}.
  *
  * <p>
  * This mapper projects the source errand values and the candidate lists read from the target namespace.
@@ -86,7 +87,9 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Builds the source handling section: the non-deprecated statuses configured in the <em>source</em> namespace, selectable when choosing how the source errand is handled (the {@code sourceHandling} part of the actual handover request). These are
+	 * Builds the source handling section: the non-deprecated statuses configured in the <em>source</em> namespace,
+	 * selectable when choosing how the source errand is handled (the {@code sourceHandling} part of the actual handover
+	 * request). These are
 	 * options of the source namespace, not of the target.
 	 */
 	public static SourceHandling toSourceHandling(final List<StatusEntity> sourceStatuses) {
@@ -94,7 +97,8 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Maps each non-deprecated target category name to the names of its non-deprecated types, in the order of the given categories. Should a category name occur more than once, the first one is kept.
+	 * Maps each non-deprecated target category name to the names of its non-deprecated types, in the order of the given
+	 * categories. Should a category name occur more than once, the first one is kept.
 	 */
 	public static Map<String, List<String>> toClassificationCandidates(final List<CategoryEntity> categories) {
 		return ofNullable(categories).orElse(emptyList()).stream()
@@ -110,7 +114,8 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Projects the non-deprecated labels of a namespace to label candidates, in the order given. The display name chain of each candidate is looked up among the given labels.
+	 * Projects the non-deprecated labels of a namespace to label candidates, in the order given. The display name chain of
+	 * each candidate is looked up among the given labels.
 	 */
 	public static List<LabelCandidate> toLabelCandidates(final List<MetadataLabelEntity> labels) {
 		final var labelsByPath = toLabelsByPath(labels);
@@ -133,7 +138,9 @@ public class HandoverPreviewMapper {
 	// =================================================================
 
 	/**
-	 * Builds the status mapping with an auto-suggested target following the priority order: exact match on the technical name, then a case-insensitive exact match on the display name. The suggestion (and its {@link MatchReason}) is left {@code null} when
+	 * Builds the status mapping with an auto-suggested target following the priority order: exact match on the technical
+	 * name, then a case-insensitive exact match on the display name. The suggestion (and its {@link MatchReason}) is left
+	 * {@code null} when
 	 * the source errand has no status or no candidate matches.
 	 */
 	public static StatusMapping toStatusMapping(final ErrandEntity errand, final String sourceDisplayName, final List<MetadataOption> candidates) {
@@ -151,7 +158,9 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Builds the classification mapping with an auto-suggested category/type. The category is matched by exact technical name, and the type only by exact name <em>within</em> the matched category. There is no display-name matching. {@code suggestedType}
+	 * Builds the classification mapping with an auto-suggested category/type. The category is matched by exact technical
+	 * name, and the type only by exact name <em>within</em> the matched category. There is no display-name matching.
+	 * {@code suggestedType}
 	 * stays {@code null} when the category did not match.
 	 */
 	public static ClassificationMapping toClassificationMapping(final ErrandEntity errand, final Map<String, List<String>> candidates) {
@@ -176,24 +185,33 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Builds the label mapping section: the shared candidate pool (every non-deprecated target label, always present) plus one mapping per leaf among the labels of the errand below the source root. A leaf is a label with no other label of the errand below
-	 * it: its ancestors need no mapping of their own, since the errand created by the handover is given the ancestors of every label it is set with. Labels of the errand outside the source root are left out. The pool is present even when the source errand
+	 * Builds the label mapping section: the shared candidate pool (every non-deprecated target label, always present) plus
+	 * one mapping per leaf among the labels of the errand below the source root. A leaf is a label with no other label of
+	 * the errand below
+	 * it: its ancestors need no mapping of their own, since the errand created by the handover is given the ancestors of
+	 * every label it is set with. Labels of the errand outside the source root are left out. The pool is present even when
+	 * the source errand
 	 * has no labels.
 	 *
 	 * <p>
-	 * Each mapping's auto-suggested target is matched by {@link LabelSuggestionMatcher} against the non-deprecated target labels below the target root, on their resource paths relative to the roots: an exact match is suggested with
-	 * {@link MatchReason#RESOURCE_PATH_MATCH}; otherwise nothing is suggested and the nearest candidates by edit distance are returned with {@link MatchReason#BEST_EFFORT}. A root left out stands for the whole namespace.
+	 * Each mapping's auto-suggested target is matched by {@link LabelSuggestionMatcher} against the non-deprecated target
+	 * labels below the target root, on their resource paths relative to the roots: an exact match is suggested with
+	 * {@link MatchReason#RESOURCE_PATH_MATCH}; otherwise nothing is suggested and the nearest candidates by edit distance
+	 * are returned with {@link MatchReason#BEST_EFFORT}. A root left out stands for the whole namespace, and the paths of
+	 * that side are then compared both whole and without their top element, so that namespaces with a root, without one or
+	 * with different roots can still match.
 	 * </p>
 	 *
 	 * <p>
-	 * Both the candidate pool and the mappings are ordered by resource path, segment by segment and case-insensitively, with unset paths last, whatever order the labels are given in.
+	 * Both the candidate pool and the mappings are ordered by resource path, segment by segment and case-insensitively,
+	 * with unset paths last, whatever order the labels are given in.
 	 * </p>
 	 *
-	 * @param errand the source errand
-	 * @param targetLabels the labels of the target namespace
-	 * @param sourceLabelRoot the resource path of the root of the source labels to map, or null for the whole namespace
-	 * @param targetLabelRoot the resource path of the root of the target labels to match, or null for the whole namespace
-	 * @return the candidate pool and the mappings
+	 * @param  errand          the source errand
+	 * @param  targetLabels    the labels of the target namespace
+	 * @param  sourceLabelRoot the resource path of the root of the source labels to map, or null for the whole namespace
+	 * @param  targetLabelRoot the resource path of the root of the target labels to match, or null for the whole namespace
+	 * @return                 the candidate pool and the mappings
 	 */
 	public static LabelMappingGroup toLabelMappingGroup(final ErrandEntity errand, final List<MetadataLabelEntity> targetLabels, final String sourceLabelRoot, final String targetLabelRoot) {
 		final var targetLabelsByPath = toLabelsByPath(targetLabels);
@@ -217,7 +235,7 @@ public class HandoverPreviewMapper {
 
 		final var mappings = labelsBelowRoot.stream()
 			.filter(label -> isLeafAmong(label.getMetadataLabel(), metadataLabelsBelowRoot))
-			.map(label -> toLabelMapping(label, sourceLabelRoot, matchableCandidates))
+			.map(label -> toLabelMapping(label, sourceLabelRoot, matchableCandidates, isNotBlank(targetLabelRoot)))
 			.sorted(comparing(LabelMapping::getSourceResourcePath, RESOURCE_PATH_COMPARATOR))
 			.toList();
 
@@ -226,9 +244,9 @@ public class HandoverPreviewMapper {
 			.withMappings(mappings);
 	}
 
-	private static LabelMapping toLabelMapping(final ErrandLabelEmbeddable label, final String sourceLabelRoot, final List<MatchableCandidate> matchableCandidates) {
+	private static LabelMapping toLabelMapping(final ErrandLabelEmbeddable label, final String sourceLabelRoot, final List<MatchableCandidate> matchableCandidates, final boolean targetRootGiven) {
 		final var source = label.getMetadataLabel();
-		final var match = LabelSuggestionMatcher.match(toRelativePath(source, sourceLabelRoot), matchableCandidates);
+		final var match = LabelSuggestionMatcher.match(toRelativePath(source, sourceLabelRoot), isNotBlank(sourceLabelRoot), matchableCandidates, targetRootGiven);
 
 		return LabelMapping.create()
 			.withSourceId(label.getMetadataLabelId())
@@ -240,8 +258,11 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Builds the contact reason mapping with an auto-suggested target. The {@code reason} is matched first (exact, then case-insensitive); only if it does not match any target is the secondary {@code displayName} tried (case-insensitive). The suggestion
-	 * is always the {@code reason} of the target, in the casing of the target. Deprecated target contact reasons are excluded.
+	 * Builds the contact reason mapping with an auto-suggested target. The {@code reason} is matched first (exact, then
+	 * case-insensitive); only if it does not match any target is the secondary {@code displayName} tried
+	 * (case-insensitive). The suggestion
+	 * is always the {@code reason} of the target, in the casing of the target. Deprecated target contact reasons are
+	 * excluded.
 	 */
 	public static ContactReasonMapping toContactReasonMapping(final ErrandEntity errand, final List<ContactReasonEntity> targetContactReasons) {
 		final var activeTargets = activeContactReasons(targetContactReasons);
@@ -283,7 +304,8 @@ public class HandoverPreviewMapper {
 	}
 
 	/**
-	 * Returns the first candidate satisfying {@code predicate} paired with the supplied {@link MatchReason}, or {@link Optional#empty()} if none matches.
+	 * Returns the first candidate satisfying {@code predicate} paired with the supplied {@link MatchReason}, or
+	 * {@link Optional#empty()} if none matches.
 	 */
 	private static <T> Optional<Match<T>> firstMatch(final List<T> candidates, final Predicate<T> predicate, final MatchReason reason) {
 		return candidates.stream().filter(predicate).findFirst().map(candidate -> new Match<>(candidate, reason));

@@ -31,13 +31,63 @@ class LabelSuggestionMatcherTest {
 
 	@Test
 	void matchExactIsSuggestedWithoutCandidates() {
-		final var result = match("access/keycard", List.of(
+		final var result = match("access/keycard", true, List.of(
 			candidate("t-key", "ROOT/ACCESS/KEY", "access/key"),
-			candidate("t-keycard", "ROOT/ACCESS/KEYCARD", "ACCESS/KEYCARD")));
+			candidate("t-keycard", "ROOT/ACCESS/KEYCARD", "ACCESS/KEYCARD")), true);
 
 		assertThat(result.suggestedTargetId()).isEqualTo("t-keycard");
 		assertThat(result.reason()).isEqualTo(RESOURCE_PATH_MATCH);
 		assertThat(result.candidates()).isEmpty();
+	}
+
+	// =================================================================
+	// Without roots: each path whole and without its top element
+	// =================================================================
+
+	@ParameterizedTest(name = "{0} against {1}")
+	@MethodSource("matchWithoutRootsArguments")
+	void matchWithoutRoots(final String sourcePath, final String targetPath, final boolean exact) {
+		final var result = match(sourcePath, false, List.of(candidate("t-1", targetPath, targetPath)), false);
+
+		assertThat(result.reason()).isEqualTo(exact ? RESOURCE_PATH_MATCH : BEST_EFFORT);
+		assertThat(result.suggestedTargetId()).isEqualTo(exact ? "t-1" : null);
+	}
+
+	private static Stream<Arguments> matchWithoutRootsArguments() {
+		return Stream.of(
+			// Different roots: both without their top element
+			Arguments.of("KC/BEHORIGHET/NYCKELKORT", "ROOT/BEHORIGHET/NYCKELKORT", true),
+			// A root on the target side only
+			Arguments.of("CATEGORY-1/TYPE-1", "ROOT-HANDOVER/CATEGORY-1/TYPE-1", true),
+			// A root on the source side only
+			Arguments.of("ROOT/FAKTURA/ANNAT", "faktura/annat", true),
+			// No root on either side
+			Arguments.of("FAKTURA/ANNAT", "FAKTURA/ANNAT", true),
+			// Without their top elements only the type is left on both sides, which is not enough
+			Arguments.of("FAKTURA/ANNAT", "EKONOMI/ANNAT", false),
+			Arguments.of("FAKTURA", "EKONOMI", false));
+	}
+
+	@Test
+	void matchWithARootOnOneSideDropsTheTopElementOnTheOtherOnly() {
+		// The source is relative to its given root; the target has no root, so ROOT is dropped from it
+		final var candidates = List.of(candidate("t-1", "ROOT/BEHORIGHET/NYCKELKORT", "ROOT/BEHORIGHET/NYCKELKORT"));
+
+		assertThat(match("behorighet/nyckelkort", true, candidates, false).suggestedTargetId()).isEqualTo("t-1");
+		// With a root given on the target side too, its path is taken as it is
+		assertThat(match("behorighet/nyckelkort", true, candidates, true).reason()).isEqualTo(BEST_EFFORT);
+	}
+
+	@Test
+	void matchWithSeveralExactCandidatesSuggestsNothing() {
+		// FAKTURA/ANNAT matches FAKTURA/ANNAT whole and X/FAKTURA/ANNAT without its top element
+		final var result = match("FAKTURA/ANNAT", false, List.of(
+			candidate("t-1", "FAKTURA/ANNAT", "FAKTURA/ANNAT"),
+			candidate("t-2", "X/FAKTURA/ANNAT", "X/FAKTURA/ANNAT")), false);
+
+		assertThat(result.suggestedTargetId()).isNull();
+		assertThat(result.reason()).isEqualTo(BEST_EFFORT);
+		assertThat(result.candidates()).extracting(LabelCandidate::getId).containsExactly("t-1", "t-2");
 	}
 
 	// =================================================================
@@ -47,10 +97,10 @@ class LabelSuggestionMatcherTest {
 	@Test
 	void matchBestEffortRanksTheNearestFirstAndSuggestsNothing() {
 		// Distances from faktura/annat: faktura/anna 1, faktura/ann 2, faktura 6
-		final var result = match("faktura/annat", List.of(
+		final var result = match("faktura/annat", true, List.of(
 			candidate("t-faktura", "FAKTURA", "faktura"),
 			candidate("t-ann", "FAKTURA/ANN", "faktura/ann"),
-			candidate("t-anna", "FAKTURA/ANNA", "faktura/anna")));
+			candidate("t-anna", "FAKTURA/ANNA", "faktura/anna")), true);
 
 		assertThat(result.suggestedTargetId()).isNull();
 		assertThat(result.reason()).isEqualTo(BEST_EFFORT);
@@ -65,7 +115,7 @@ class LabelSuggestionMatcherTest {
 			.toList());
 		reverse(candidates);
 
-		final var result = match("abc", candidates);
+		final var result = match("abc", true, candidates, true);
 
 		assertThat(result.candidates()).hasSize(MAX_BEST_EFFORT_CANDIDATES)
 			.extracting(LabelCandidate::getId)
@@ -78,10 +128,10 @@ class LabelSuggestionMatcherTest {
 			candidate("t-b", "B/ANNAT", "b/annat"),
 			candidate("t-a", "A/ANNAT", "a/annat"),
 			candidate("t-faktura", "FAKTURA", "faktura")));
-		final var result = match("c/annat", candidates);
+		final var result = match("c/annat", true, candidates, true);
 		reverse(candidates);
 
-		assertThat(match("c/annat", candidates)).isEqualTo(result);
+		assertThat(match("c/annat", true, candidates, true)).isEqualTo(result);
 		assertThat(result.candidates()).extracting(LabelCandidate::getId).containsExactly("t-a", "t-b", "t-faktura");
 	}
 
@@ -91,7 +141,7 @@ class LabelSuggestionMatcherTest {
 
 	@Test
 	void matchWithoutCandidates() {
-		final var result = match("faktura/annat", List.of(new MatchableCandidate(LabelCandidate.create().withId("t-root"), null)));
+		final var result = match("faktura/annat", true, List.of(new MatchableCandidate(LabelCandidate.create().withId("t-root"), null)), true);
 
 		assertThat(result.suggestedTargetId()).isNull();
 		assertThat(result.reason()).isNull();
@@ -102,10 +152,10 @@ class LabelSuggestionMatcherTest {
 	void matchWithEmptyOrNullInput() {
 		final var candidates = List.of(candidate("t-faktura", "FAKTURA", "faktura"));
 
-		assertThat(match(null, candidates).reason()).isNull();
-		assertThat(match("", candidates).reason()).isNull();
-		assertThat(match("faktura", null).reason()).isNull();
-		assertThat(match("faktura", List.of()).candidates()).isEmpty();
+		assertThat(match(null, true, candidates, true).reason()).isNull();
+		assertThat(match("", true, candidates, true).reason()).isNull();
+		assertThat(match("faktura", true, null, true).reason()).isNull();
+		assertThat(match("faktura", true, List.of(), true).candidates()).isEmpty();
 	}
 
 	// =================================================================

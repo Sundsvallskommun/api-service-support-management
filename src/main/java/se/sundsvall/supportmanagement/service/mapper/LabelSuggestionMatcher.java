@@ -28,7 +28,8 @@ import static se.sundsvall.supportmanagement.api.model.handover.MatchReason.RESO
  * <p>
  * The two namespaces are compared within a root each, given by the client: the source label and the target labels are
  * compared on their resource paths <em>relative to</em> their root, so the roots, which differ between namespaces, add
- * nothing to the comparison. Without a root, the whole resource path is compared.
+ * nothing to the comparison. Without a root, the resource path is compared both whole and without its top element, so
+ * that namespaces with a root, without one, or with different roots can still match.
  * </p>
  *
  * <p>
@@ -124,22 +125,26 @@ public final class LabelSuggestionMatcher {
 	}
 
 	/**
-	 * Matches the relative path of the source label against the target candidates.
+	 * Matches the relative path of the source label against the target candidates. A side without a root has its path
+	 * compared both whole and without its top element, so that a root which only one of the namespaces has, or which
+	 * differs between them, adds nothing to the comparison. The smallest distance counts.
 	 *
 	 * @param  sourceRelativePath the resource path of the source label relative to the source root, see
 	 *                            {@link #toRelativePath}
+	 * @param  sourceRootGiven    whether the source path is relative to a root given by the client
 	 * @param  candidates         the target labels below the target root, with their relative paths
+	 * @param  targetRootGiven    whether the candidate paths are relative to a root given by the client
 	 * @return                    the suggestion, the reason for it and, for a best effort match, the nearest candidates
 	 */
-	public static LabelMatch match(final String sourceRelativePath, final List<MatchableCandidate> candidates) {
+	public static LabelMatch match(final String sourceRelativePath, final boolean sourceRootGiven, final List<MatchableCandidate> candidates, final boolean targetRootGiven) {
 		if (isBlank(sourceRelativePath)) {
 			return LabelMatch.none();
 		}
 
-		final var source = sourceRelativePath.toLowerCase(ROOT);
+		final var sourceForms = forms(sourceRelativePath, sourceRootGiven);
 		final var ranked = ofNullable(candidates).orElse(emptyList()).stream()
 			.filter(candidate -> isNotBlank(candidate.relativePath()))
-			.map(candidate -> new ScoredCandidate(candidate.candidate(), LEVENSHTEIN_DISTANCE.apply(source, candidate.relativePath().toLowerCase(ROOT))))
+			.map(candidate -> new ScoredCandidate(candidate.candidate(), distance(sourceForms, forms(candidate.relativePath(), targetRootGiven))))
 			.sorted(comparingInt(ScoredCandidate::distance)
 				.thenComparing(scored -> scored.candidate().getResourcePath(), RESOURCE_PATH_COMPARATOR))
 			.toList();
@@ -147,13 +152,41 @@ public final class LabelSuggestionMatcher {
 		if (ranked.isEmpty()) {
 			return LabelMatch.none();
 		}
-		if (ranked.getFirst().distance() == 0) {
+		// A second exact match, possible when a top element is dropped, is not guessed between
+		final var isSingleExact = ranked.getFirst().distance() == 0 && (ranked.size() == 1 || ranked.get(1).distance() > 0);
+		if (isSingleExact) {
 			return new LabelMatch(ranked.getFirst().candidate().getId(), RESOURCE_PATH_MATCH, emptyList());
 		}
 		return new LabelMatch(null, BEST_EFFORT, ranked.stream()
 			.limit(MAX_BEST_EFFORT_CANDIDATES)
 			.map(ScoredCandidate::candidate)
 			.toList());
+	}
+
+	/**
+	 * The forms a path is compared in, lowercased: as it is and, when no root was given, also without its top element.
+	 */
+	private static List<PathForm> forms(final String path, final boolean rootGiven) {
+		final var lowercased = path.toLowerCase(ROOT);
+		final var separatorIndex = lowercased.indexOf(RESOURCE_PATH_SEPARATOR);
+		if (rootGiven || separatorIndex < 0) {
+			return List.of(new PathForm(lowercased, false));
+		}
+		return List.of(new PathForm(lowercased, false), new PathForm(lowercased.substring(separatorIndex + 1), true));
+	}
+
+	/**
+	 * The smallest Levenshtein distance between the forms of the source and those of the candidate. Two forms that both
+	 * dropped their top element are only compared when more than one segment is left, since a single segment on both
+	 * sides, such as the type in {@code FAKTURA/ANNAT} and {@code EKONOMI/ANNAT}, says too little.
+	 */
+	private static int distance(final List<PathForm> sourceForms, final List<PathForm> candidateForms) {
+		return sourceForms.stream()
+			.flatMapToInt(source -> candidateForms.stream()
+				.filter(candidate -> !(source.droppedTop() && candidate.droppedTop()) || source.path().contains(RESOURCE_PATH_SEPARATOR))
+				.mapToInt(candidate -> LEVENSHTEIN_DISTANCE.apply(source.path(), candidate.path())))
+			.min()
+			.orElse(Integer.MAX_VALUE);
 	}
 
 	/**
@@ -194,5 +227,11 @@ public final class LabelSuggestionMatcher {
 	}
 
 	private record ScoredCandidate(LabelCandidate candidate, int distance) {
+	}
+
+	/**
+	 * A path in the form it is compared in, and whether its top element was dropped.
+	 */
+	private record PathForm(String path, boolean droppedTop) {
 	}
 }
