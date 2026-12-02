@@ -43,6 +43,7 @@ public enum ProtectedResource {
 	METADATA_LABEL("metadata/label"),
 	METADATA_LABEL_CLASSIFICATION("metadata/label-classification"),
 	METADATA_MEASURE_TYPE("metadata/measure-type"),
+	METADATA_NOTE_CATEGORY("metadata/note-category"),
 	METADATA_PHASE("metadata/phase"),
 	METADATA_RESOLUTION_CODE("metadata/resolution-code"),
 	METADATA_ROLE("metadata/role"),

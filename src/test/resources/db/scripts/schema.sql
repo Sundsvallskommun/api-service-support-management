@@ -725,6 +725,19 @@
         `value` text not null
     ) engine=InnoDB;
 
+    create table note_category (
+        deprecated bit not null,
+        sort_order integer,
+        created datetime(6),
+        modified datetime(6),
+        municipality_id varchar(8) not null,
+        namespace varchar(32) not null,
+        display_name varchar(255),
+        id varchar(255) not null,
+        name varchar(255) not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table notification (
         acknowledged bit not null,
         global_acknowledged bit not null,
@@ -1541,6 +1554,12 @@
 
     alter table if exists namespace_config_value 
        add constraint uk_namespace_config_id_key_value unique (namespace_config_id, `key`, `value`);
+
+    create index idx_note_category_namespace_municipality_id
+       on note_category (namespace, municipality_id);
+
+    alter table if exists note_category
+       add constraint uq_note_category_namespace_municipality_id_name unique (namespace, municipality_id, name);
 
     create index idx_namespace_municipality_id 
        on notification (namespace, municipality_id);

@@ -19,6 +19,7 @@ import se.sundsvall.supportmanagement.api.model.metadata.DecisionOutcome;
 import se.sundsvall.supportmanagement.api.model.metadata.ExternalIdType;
 import se.sundsvall.supportmanagement.api.model.metadata.Label;
 import se.sundsvall.supportmanagement.api.model.metadata.MeasureType;
+import se.sundsvall.supportmanagement.api.model.metadata.NoteCategory;
 import se.sundsvall.supportmanagement.api.model.metadata.ResolutionCode;
 import se.sundsvall.supportmanagement.api.model.metadata.Role;
 import se.sundsvall.supportmanagement.api.model.metadata.StatementOutcome;
@@ -34,6 +35,7 @@ import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
 import se.sundsvall.supportmanagement.integration.db.ExternalIdTypeRepository;
 import se.sundsvall.supportmanagement.integration.db.MeasureTypeRepository;
 import se.sundsvall.supportmanagement.integration.db.MetadataLabelRepository;
+import se.sundsvall.supportmanagement.integration.db.NoteCategoryRepository;
 import se.sundsvall.supportmanagement.integration.db.PhaseRepository;
 import se.sundsvall.supportmanagement.integration.db.ResolutionCodeRepository;
 import se.sundsvall.supportmanagement.integration.db.RoleRepository;
@@ -47,6 +49,7 @@ import se.sundsvall.supportmanagement.integration.db.model.DecisionOutcomeEntity
 import se.sundsvall.supportmanagement.integration.db.model.ExternalIdTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MeasureTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteCategoryEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ResolutionCodeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.RoleEntity;
 import se.sundsvall.supportmanagement.integration.db.model.StatementOutcomeEntity;
@@ -98,6 +101,9 @@ class MetadataServiceTest {
 
 	@Mock
 	private ResolutionCodeRepository resolutionCodeRepositoryMock;
+
+	@Mock
+	private NoteCategoryRepository noteCategoryRepositoryMock;
 
 	@Mock
 	private MetadataLabelRepository metadataLabelRepositoryMock;
@@ -840,16 +846,15 @@ class MetadataServiceTest {
 			TypeEntity.create().withName("TYPE_4").withDisplayName("Type-4")));
 
 		// Mock
-		when(categoryRepositoryMock.existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(true);
-		when(categoryRepositoryMock.getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(entity);
+		when(categoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(entity));
 
 		// Call
 		final var result = metadataService.findTypesByCategoryId(namespace, municipalityId, id);
 
 		// Verifications
 		assertThat(result).hasSize(4).extracting(Type::getName).containsExactly("TYPE_6", "TYPE_3", "TYPE_4", "TYPE_5");
-		verify(categoryRepositoryMock).existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
-		verify(categoryRepositoryMock).getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(categoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(categoryRepositoryMock);
 		verifyNoInteractions(statusRepositoryMock, externalIdTypeRepositoryMock, metadataLabelRepositoryMock, roleRepositoryMock, validationRepositoryMock);
 	}
 
@@ -860,13 +865,16 @@ class MetadataServiceTest {
 		final var namespace = "namespace";
 		final var municipalityId = "municipalityId";
 
+		// Mock
+		when(categoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.empty());
+
 		// Call
 		final var e = assertThrows(ThrowableProblem.class, () -> metadataService.findTypesByCategoryId(namespace, municipalityId, id));
 
 		// Verifications
 		assertThat(e.getStatus()).isEqualTo(NOT_FOUND);
 		assertThat(e.getMessage()).isEqualTo("Not Found: Category '%s' is not present in namespace 'namespace' for municipalityId 'municipalityId'".formatted(id));
-		verify(categoryRepositoryMock).existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(categoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
 		verifyNoMoreInteractions(categoryRepositoryMock);
 		verifyNoInteractions(statusRepositoryMock, externalIdTypeRepositoryMock, metadataLabelRepositoryMock, roleRepositoryMock, validationRepositoryMock);
 	}
@@ -1478,6 +1486,9 @@ class MetadataServiceTest {
 			ContactReasonEntity.create().withReason("CONTACTREASON-1"),
 			ContactReasonEntity.create().withReason("CONTACTREASON-2"));
 		final var metadataLabelEntity = List.of(MetadataLabelEntity.create().withResourceName("LABEL-1"));
+		final var noteCategoryEntityList = List.of(
+			NoteCategoryEntity.create().withName("NOTECATEGORY-1"),
+			NoteCategoryEntity.create().withName("NOTECATEGORY-2"));
 
 		// Mock
 		when(categoryRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any(), any(Sort.class))).thenReturn(categoryEntityList);
@@ -1488,6 +1499,7 @@ class MetadataServiceTest {
 		when(measureTypeRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any(), any(Sort.class))).thenReturn(emptyList());
 		when(contactReasonRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any(), any(Sort.class))).thenReturn(contactReasonEntityList);
 		when(phaseRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any())).thenReturn(emptyList());
+		when(noteCategoryRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any(), any(Sort.class))).thenReturn(noteCategoryEntityList);
 
 		// Call
 		final var result = metadataService.findAll(namespace, municipalityId);
@@ -1503,6 +1515,7 @@ class MetadataServiceTest {
 		assertThat(result.getDecisionOutcomes()).isEmpty();
 		assertThat(result.getStatementOutcomes()).isEmpty();
 		assertThat(result.getResolutionCodes()).isEmpty();
+		assertThat(result.getNoteCategories()).extracting(NoteCategory::getName).containsExactly("NOTECATEGORY-1", "NOTECATEGORY-2");
 		assertThat(result.getStatuses()).hasSize(3).extracting(Status::getName).containsExactlyInAnyOrder("STATUS-1", "STATUS-2", "STATUS-3");
 		assertThat(result.getContactReasons()).hasSize(2).extracting(ContactReason::getReason).containsExactlyInAnyOrder("CONTACTREASON-1", "CONTACTREASON-2");
 
@@ -1512,6 +1525,7 @@ class MetadataServiceTest {
 		verify(decisionOutcomeRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
 		verify(statementOutcomeRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
 		verify(resolutionCodeRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
+		verify(noteCategoryRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
 		verify(metadataLabelRepositoryMock).findByNamespaceAndMunicipalityIdAndParentIsNull(namespace, municipalityId);
 		verify(roleRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
 		verify(contactReasonRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
@@ -2975,5 +2989,256 @@ class MetadataServiceTest {
 		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
 		verify(statementOutcomeRepositoryMock).existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
 		verifyNoMoreInteractions(statementOutcomeRepositoryMock);
+	}
+
+	// =================================================================
+	// NoteCategory tests
+	// =================================================================
+
+	@Test
+	void createNoteCategory() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var name = "PHONE_CALL";
+		final var id = "generated-id";
+
+		// Mock
+		when(noteCategoryRepositoryMock.save(any())).thenReturn(NoteCategoryEntity.create().withId(id).withName(name));
+
+		// Call
+		final var result = metadataService.createNoteCategory(namespace, municipalityId, NoteCategory.create().withName(name).withDisplayName("Telefonsamtal").withSortOrder(1));
+
+		// Verifications
+		assertThat(result).isEqualTo(id);
+		verify(noteCategoryRepositoryMock).existsByNamespaceAndMunicipalityIdAndName(namespace, municipalityId, name);
+		verify(noteCategoryRepositoryMock).save(NoteCategoryEntity.create()
+			.withNamespace(namespace)
+			.withMunicipalityId(municipalityId)
+			.withName(name)
+			.withDisplayName("Telefonsamtal")
+			.withSortOrder(1));
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void createNoteCategoryDuplicate() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var name = "PHONE_CALL";
+
+		// Mock
+		when(noteCategoryRepositoryMock.existsByNamespaceAndMunicipalityIdAndName(namespace, municipalityId, name)).thenReturn(true);
+
+		// Call
+		final var noteCategory = NoteCategory.create().withName(name);
+		final var exception = assertThrows(ThrowableProblem.class, () -> metadataService.createNoteCategory(namespace, municipalityId, noteCategory));
+
+		// Verifications
+		assertThat(exception.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(exception.getDetail()).isEqualTo("NoteCategory 'PHONE_CALL' already exists in namespace 'namespace' for municipalityId 'municipalityId'");
+		verify(noteCategoryRepositoryMock).existsByNamespaceAndMunicipalityIdAndName(namespace, municipalityId, name);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void getNoteCategory() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+
+		// Mock
+		when(noteCategoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(NoteCategoryEntity.create().withId(id).withName("PHONE_CALL").withDeprecated(true)));
+
+		// Call
+		final var result = metadataService.getNoteCategory(namespace, municipalityId, id);
+
+		// Verifications
+		assertThat(result).isEqualTo(NoteCategory.create().withId(id).withName("PHONE_CALL").withDeprecated(true));
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void getNoteCategoryNotFound() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+
+		// Call
+		final var exception = assertThrows(ThrowableProblem.class, () -> metadataService.getNoteCategory(namespace, municipalityId, id));
+
+		// Verifications
+		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(exception.getDetail()).isEqualTo("NoteCategory 'id' is not present in namespace 'namespace' for municipalityId 'municipalityId'");
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void findNoteCategories() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var entities = List.of(
+			NoteCategoryEntity.create().withName("PHONE_CALL"),
+			NoteCategoryEntity.create().withName("GENERAL"));
+
+		// Mock
+		when(noteCategoryRepositoryMock.findAllByNamespaceAndMunicipalityId(any(), any(), any(Sort.class))).thenReturn(entities);
+
+		// Call
+		final var result = metadataService.findNoteCategories(namespace, municipalityId, Sort.unsorted());
+
+		// Verifications
+		assertThat(result).extracting(NoteCategory::getName).containsExactly("PHONE_CALL", "GENERAL");
+		verify(noteCategoryRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, Sort.by(DEFAULT_SORT));
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void findNoteCategoriesWithSort() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var sort = Sort.by(Sort.Direction.DESC, "name");
+
+		// Call
+		final var result = metadataService.findNoteCategories(namespace, municipalityId, sort);
+
+		// Verifications
+		assertThat(result).isEmpty();
+		verify(noteCategoryRepositoryMock).findAllByNamespaceAndMunicipalityId(namespace, municipalityId, sort);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void deleteNoteCategory() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+		final var entity = NoteCategoryEntity.create().withId(id).withName("PHONE_CALL");
+
+		// Mock
+		when(noteCategoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(entity));
+
+		// Call
+		metadataService.deleteNoteCategory(namespace, municipalityId, id);
+
+		// Verifications
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(noteCategoryRepositoryMock).delete(entity);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void deleteNoteCategoryNotFound() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+
+		// Call
+		final var exception = assertThrows(ThrowableProblem.class, () -> metadataService.deleteNoteCategory(namespace, municipalityId, id));
+
+		// Verifications
+		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	/**
+	 * A patch without a name leaves the name as it is, so no other category is looked up by it.
+	 */
+	@Test
+	void updateNoteCategory() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+		final var entity = NoteCategoryEntity.create().withId(id).withName("PHONE_CALL");
+
+		// Mock
+		when(noteCategoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(entity));
+		when(noteCategoryRepositoryMock.save(entity)).thenReturn(entity);
+
+		// Call
+		final var result = metadataService.updateNoteCategory(namespace, municipalityId, id, NoteCategory.create().withDeprecated(true));
+
+		// Verifications
+		assertThat(result).isEqualTo(NoteCategory.create().withId(id).withName("PHONE_CALL").withDeprecated(true));
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(noteCategoryRepositoryMock).save(entity);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void updateNoteCategoryRenamed() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+		final var entity = NoteCategoryEntity.create().withId(id).withName("PHONE_CALL");
+
+		// Mock
+		when(noteCategoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(entity));
+		when(noteCategoryRepositoryMock.save(entity)).thenReturn(entity);
+
+		// Call
+		final var result = metadataService.updateNoteCategory(namespace, municipalityId, id, NoteCategory.create().withName("PHONE"));
+
+		// Verifications
+		assertThat(result.getName()).isEqualTo("PHONE");
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(noteCategoryRepositoryMock).existsByNamespaceAndMunicipalityIdAndNameAndIdNot(namespace, municipalityId, "PHONE", id);
+		verify(noteCategoryRepositoryMock).save(entity);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	/**
+	 * A name another category of the namespace already has is refused.
+	 */
+	@Test
+	void updateNoteCategoryToANameAnotherCategoryHas() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+
+		// Mock
+		when(noteCategoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(NoteCategoryEntity.create().withId(id).withName("PHONE_CALL")));
+		when(noteCategoryRepositoryMock.existsByNamespaceAndMunicipalityIdAndNameAndIdNot(namespace, municipalityId, "GENERAL", id)).thenReturn(true);
+
+		// Call
+		final var noteCategory = NoteCategory.create().withName("GENERAL");
+		final var exception = assertThrows(ThrowableProblem.class, () -> metadataService.updateNoteCategory(namespace, municipalityId, id, noteCategory));
+
+		// Verifications
+		assertThat(exception.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(exception.getDetail()).isEqualTo("NoteCategory 'GENERAL' already exists in namespace 'namespace' for municipalityId 'municipalityId'");
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(noteCategoryRepositoryMock).existsByNamespaceAndMunicipalityIdAndNameAndIdNot(namespace, municipalityId, "GENERAL", id);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
+	}
+
+	@Test
+	void updateNoteCategoryNotFound() {
+		// Setup
+		final var namespace = "namespace";
+		final var municipalityId = "municipalityId";
+		final var id = "id";
+
+		// Call
+		final var noteCategory = NoteCategory.create().withName("GENERAL");
+		final var exception = assertThrows(ThrowableProblem.class, () -> metadataService.updateNoteCategory(namespace, municipalityId, id, noteCategory));
+
+		// Verifications
+		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteCategoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(noteCategoryRepositoryMock);
 	}
 }

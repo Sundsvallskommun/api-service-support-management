@@ -19,6 +19,7 @@ import se.sundsvall.supportmanagement.api.model.metadata.Label;
 import se.sundsvall.supportmanagement.api.model.metadata.LabelAttribute;
 import se.sundsvall.supportmanagement.api.model.metadata.Labels;
 import se.sundsvall.supportmanagement.api.model.metadata.MeasureType;
+import se.sundsvall.supportmanagement.api.model.metadata.NoteCategory;
 import se.sundsvall.supportmanagement.api.model.metadata.Phase;
 import se.sundsvall.supportmanagement.api.model.metadata.PhaseTransition;
 import se.sundsvall.supportmanagement.api.model.metadata.ResolutionCode;
@@ -34,6 +35,7 @@ import se.sundsvall.supportmanagement.integration.db.model.ExternalIdTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.LabelAttributeEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.MeasureTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteCategoryEntity;
 import se.sundsvall.supportmanagement.integration.db.model.PhaseEntity;
 import se.sundsvall.supportmanagement.integration.db.model.PhaseTransitionEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ResolutionCodeEntity;
@@ -819,6 +821,51 @@ public class MetadataMapper {
 		ofNullable(statementOutcome.getSortOrder()).ifPresent(entity::setSortOrder);
 		ofNullable(statementOutcome.getResponded()).ifPresent(entity::setResponded);
 		ofNullable(statementOutcome.getDeprecated()).ifPresent(entity::setDeprecated);
+
+		return entity;
+	}
+
+	// =================================================================
+	// NoteCategory operations
+	// =================================================================
+
+	public static NoteCategory toNoteCategory(final NoteCategoryEntity entity) {
+		return ofNullable(entity)
+			.map(e -> NoteCategory.create()
+				.withId(e.getId())
+				.withCreated(e.getCreated())
+				.withModified(e.getModified())
+				.withName(e.getName())
+				.withDisplayName(e.getDisplayName())
+				.withDeprecated(e.isDeprecated())
+				.withSortOrder(e.getSortOrder()))
+			.orElse(null);
+	}
+
+	public static NoteCategoryEntity toNoteCategoryEntity(final String namespace, final String municipalityId, final NoteCategory noteCategory) {
+		if (anyNull(namespace, municipalityId, noteCategory)) {
+			return null;
+		}
+
+		final var entity = NoteCategoryEntity.create()
+			.withMunicipalityId(municipalityId)
+			.withName(noteCategory.getName())
+			.withDisplayName(noteCategory.getDisplayName())
+			.withSortOrder(noteCategory.getSortOrder())
+			.withNamespace(namespace);
+		ofNullable(noteCategory.getDeprecated()).ifPresent(entity::setDeprecated);
+		return entity;
+	}
+
+	public static NoteCategoryEntity updateNoteCategoryEntity(final NoteCategoryEntity entity, final NoteCategory noteCategory) {
+		if (isNull(noteCategory)) {
+			return entity;
+		}
+
+		ofNullable(noteCategory.getName()).ifPresent(entity::setName);
+		ofNullable(noteCategory.getDisplayName()).ifPresent(entity::setDisplayName);
+		ofNullable(noteCategory.getSortOrder()).ifPresent(entity::setSortOrder);
+		ofNullable(noteCategory.getDeprecated()).ifPresent(entity::setDeprecated);
 
 		return entity;
 	}

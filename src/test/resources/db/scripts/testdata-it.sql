@@ -749,6 +749,16 @@ VALUES ('d2000000-0000-0000-0000-000000000001', 'SOLVED', 'Löst', 'Ärendet är
        ('d2000000-0000-0000-0000-000000000003', 'LEGACY', 'Gammal kod', 'Används inte längre', 3, true, 'NAMESPACE-ARTEFACT', '2281', '2024-01-10 12:00:00.000');
 
 -- -----------------------------------
+-- Note categories (metadata)
+-- -----------------------------------
+INSERT INTO note_category(id, name, display_name, sort_order, deprecated, namespace, municipality_id, created)
+VALUES ('d3000000-0000-0000-0000-000000000001', 'GENERAL', 'Allmänt', 2, false, 'NAMESPACE-ARTEFACT', '2281', '2024-01-10 12:00:00.000'),
+       ('d3000000-0000-0000-0000-000000000002', 'PHONE_CALL', 'Telefonsamtal', 1, false, 'NAMESPACE-ARTEFACT', '2281', '2024-01-10 12:00:00.000'),
+       ('d3000000-0000-0000-0000-000000000003', 'MEETING', 'Möte', 3, true, 'NAMESPACE-ARTEFACT', '2281', '2024-01-10 12:00:00.000'),
+       ('d3000000-0000-0000-0000-000000000004', 'GENERAL', 'Allmänt', 1, false, 'NAMESPACE-1', '2281', '2024-01-10 12:00:00.000'),
+       ('d3000000-0000-0000-0000-000000000005', 'GENERAL', 'Allmänt', 1, false, 'NAMESPACE-2506', '2506', '2024-01-10 12:00:00.000');
+
+-- -----------------------------------
 -- An attachment of its own for the cascade tests.
 --
 -- The attachments seeded for NAMESPACE-1 share their data rows with communications, and removing one of those takes

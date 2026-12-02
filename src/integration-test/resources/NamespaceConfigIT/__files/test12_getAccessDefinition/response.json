@@ -333,6 +333,11 @@
 			"errandScoped": false
 		},
 		{
+			"resource": "METADATA_NOTE_CATEGORY",
+			"path": "metadata/note-category",
+			"errandScoped": false
+		},
+		{
 			"resource": "METADATA_PHASE",
 			"path": "metadata/phase",
 			"errandScoped": false

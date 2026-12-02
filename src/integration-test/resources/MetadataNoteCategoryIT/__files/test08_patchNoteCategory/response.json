@@ -1,0 +1,9 @@
+{
+	"id": "d3000000-0000-0000-0000-000000000002",
+	"name": "PHONE",
+	"displayName": "Telefonsamtal",
+	"sortOrder": 1,
+	"deprecated": true,
+	"created": "2024-01-10T12:00:00+01:00",
+	"modified": "${json-unit.any-string}"
+}

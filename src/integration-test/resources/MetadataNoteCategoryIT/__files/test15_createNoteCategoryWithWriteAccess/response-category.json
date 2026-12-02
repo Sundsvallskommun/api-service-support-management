@@ -1,0 +1,7 @@
+{
+	"id": "${json-unit.any-string}",
+	"name": "FOLLOW_UP",
+	"displayName": "Uppföljning",
+	"deprecated": false,
+	"created": "${json-unit.any-string}"
+}

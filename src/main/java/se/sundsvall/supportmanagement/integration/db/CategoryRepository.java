@@ -2,6 +2,7 @@ package se.sundsvall.supportmanagement.integration.db;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,8 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, String
 	boolean existsByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
 
 	CategoryEntity getByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
+
+	Optional<CategoryEntity> findByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
 
 	void deleteByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
 }
