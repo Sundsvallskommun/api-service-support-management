@@ -1,0 +1,15 @@
+[
+	{
+		"accessByType": [
+			{
+				"type": "resource",
+				"access": [
+					{
+						"accessLevel": "R",
+						"pattern": "metadata/note-category"
+					}
+				]
+			}
+		]
+	}
+]

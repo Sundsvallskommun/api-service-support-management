@@ -40,6 +40,9 @@ public class MetadataResponse {
 	@ArraySchema(schema = @Schema(implementation = ResolutionCode.class))
 	private List<ResolutionCode> resolutionCodes;
 
+	@ArraySchema(schema = @Schema(implementation = NoteCategory.class))
+	private List<NoteCategory> noteCategories;
+
 	@ArraySchema(schema = @Schema(implementation = ContactReason.class))
 	private List<ContactReason> contactReasons;
 
@@ -206,6 +209,19 @@ public class MetadataResponse {
 		return this;
 	}
 
+	public List<NoteCategory> getNoteCategories() {
+		return noteCategories;
+	}
+
+	public void setNoteCategories(final List<NoteCategory> noteCategories) {
+		this.noteCategories = noteCategories;
+	}
+
+	public MetadataResponse withNoteCategories(final List<NoteCategory> noteCategories) {
+		this.noteCategories = noteCategories;
+		return this;
+	}
+
 	@Override
 	public String toString() {
 		return "MetadataResponse{" +
@@ -218,6 +234,7 @@ public class MetadataResponse {
 			", decisionOutcomes=" + decisionOutcomes +
 			", statementOutcomes=" + statementOutcomes +
 			", resolutionCodes=" + resolutionCodes +
+			", noteCategories=" + noteCategories +
 			", attachmentPurposes=" + attachmentPurposes +
 			", contactReasons=" + contactReasons +
 			", phases=" + phases +
@@ -233,11 +250,11 @@ public class MetadataResponse {
 		final MetadataResponse that = (MetadataResponse) o;
 		return Objects.equals(categories, that.categories) && Objects.equals(externalIdTypes, that.externalIdTypes) && Objects.equals(labels, that.labels) && Objects.equals(statuses, that.statuses) && Objects.equals(roles, that.roles)
 			&& Objects.equals(measureTypes, that.measureTypes) && Objects.equals(decisionOutcomes, that.decisionOutcomes) && Objects.equals(statementOutcomes, that.statementOutcomes) && Objects.equals(resolutionCodes, that.resolutionCodes)
-			&& Objects.equals(attachmentPurposes, that.attachmentPurposes) && Objects.equals(contactReasons, that.contactReasons) && Objects.equals(phases, that.phases);
+			&& Objects.equals(noteCategories, that.noteCategories) && Objects.equals(attachmentPurposes, that.attachmentPurposes) && Objects.equals(contactReasons, that.contactReasons) && Objects.equals(phases, that.phases);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(categories, externalIdTypes, labels, measureTypes, decisionOutcomes, statementOutcomes, resolutionCodes, attachmentPurposes, phases, statuses, roles, contactReasons);
+		return Objects.hash(categories, externalIdTypes, labels, measureTypes, decisionOutcomes, statementOutcomes, resolutionCodes, noteCategories, attachmentPurposes, phases, statuses, roles, contactReasons);
 	}
 }

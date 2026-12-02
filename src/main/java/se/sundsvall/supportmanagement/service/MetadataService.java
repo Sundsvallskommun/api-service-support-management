@@ -38,6 +38,7 @@ import se.sundsvall.supportmanagement.api.model.metadata.LabelRestructureStepRes
 import se.sundsvall.supportmanagement.api.model.metadata.Labels;
 import se.sundsvall.supportmanagement.api.model.metadata.MeasureType;
 import se.sundsvall.supportmanagement.api.model.metadata.MetadataResponse;
+import se.sundsvall.supportmanagement.api.model.metadata.NoteCategory;
 import se.sundsvall.supportmanagement.api.model.metadata.Phase;
 import se.sundsvall.supportmanagement.api.model.metadata.PhaseTransition;
 import se.sundsvall.supportmanagement.api.model.metadata.ResolutionCode;
@@ -57,6 +58,7 @@ import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
 import se.sundsvall.supportmanagement.integration.db.ExternalIdTypeRepository;
 import se.sundsvall.supportmanagement.integration.db.MeasureTypeRepository;
 import se.sundsvall.supportmanagement.integration.db.MetadataLabelRepository;
+import se.sundsvall.supportmanagement.integration.db.NoteCategoryRepository;
 import se.sundsvall.supportmanagement.integration.db.PhaseRepository;
 import se.sundsvall.supportmanagement.integration.db.ResolutionCodeRepository;
 import se.sundsvall.supportmanagement.integration.db.RoleRepository;
@@ -66,6 +68,7 @@ import se.sundsvall.supportmanagement.integration.db.ValidationRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ActionConfigEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MeasureTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteCategoryEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ValidationEntity;
 import se.sundsvall.supportmanagement.model.enums.EntityType;
 import se.sundsvall.supportmanagement.service.job.JobService;
@@ -103,6 +106,8 @@ import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toLab
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toMeasureType;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toMeasureTypeEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toMetadataLabelEntityList;
+import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toNoteCategory;
+import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toNoteCategoryEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toPhase;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toPhaseEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.toPhaseTransitionEntity;
@@ -121,6 +126,7 @@ import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updat
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateExternalIdTypeEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateMeasureTypeEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateMetadataLabelEntities;
+import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateNoteCategoryEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updatePhaseEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateResolutionCodeEntity;
 import static se.sundsvall.supportmanagement.service.mapper.MetadataMapper.updateRoleEntity;
@@ -154,6 +160,7 @@ public class MetadataService {
 	private static final String PHASE = "Phase";
 	private static final String PHASE_TRANSITION = "PhaseTransition";
 	private static final String MEASURE_TYPE = "MeasureType";
+	private static final String NOTE_CATEGORY = "NoteCategory";
 	private static final String ATTACHMENT_PURPOSE = "AttachmentPurpose";
 	private static final String ATTACHMENT_PURPOSE_IN_USE = "AttachmentPurpose '%s' cannot be deleted because it is referenced by one or more attachments";
 	private static final String RESOLUTION_CODE = "ResolutionCode";
@@ -174,6 +181,7 @@ public class MetadataService {
 	private final DecisionOutcomeRepository decisionOutcomeRepository;
 	private final StatementOutcomeRepository statementOutcomeRepository;
 	private final ResolutionCodeRepository resolutionCodeRepository;
+	private final NoteCategoryRepository noteCategoryRepository;
 	private final MetadataLabelRepository metadataLabelRepository;
 	private final PhaseRepository phaseRepository;
 	private final RoleRepository roleRepository;
@@ -199,6 +207,7 @@ public class MetadataService {
 		final DecisionOutcomeRepository decisionOutcomeRepository,
 		final StatementOutcomeRepository statementOutcomeRepository,
 		final ResolutionCodeRepository resolutionCodeRepository,
+		final NoteCategoryRepository noteCategoryRepository,
 		final MetadataLabelRepository metadataLabelRepository,
 		final PhaseRepository phaseRepository,
 		final RoleRepository roleRepository,
@@ -224,6 +233,7 @@ public class MetadataService {
 		this.decisionOutcomeRepository = decisionOutcomeRepository;
 		this.statementOutcomeRepository = statementOutcomeRepository;
 		this.resolutionCodeRepository = resolutionCodeRepository;
+		this.noteCategoryRepository = noteCategoryRepository;
 		this.metadataLabelRepository = metadataLabelRepository;
 		this.phaseRepository = phaseRepository;
 		this.roleRepository = roleRepository;
@@ -255,6 +265,7 @@ public class MetadataService {
 			.withDecisionOutcomes(findDecisionOutcomes(namespace, municipalityId, Sort.unsorted()))
 			.withStatementOutcomes(findStatementOutcomes(namespace, municipalityId, Sort.unsorted()))
 			.withResolutionCodes(findResolutionCodes(namespace, municipalityId, Sort.unsorted()))
+			.withNoteCategories(findNoteCategories(namespace, municipalityId, Sort.unsorted()))
 			.withExternalIdTypes(findExternalIdTypes(namespace, municipalityId, Sort.unsorted()))
 			.withContactReasons(findContactReasons(namespace, municipalityId, Sort.unsorted()))
 			.withPhases(findPhases(namespace, municipalityId));
@@ -1647,5 +1658,51 @@ public class MetadataService {
 		}
 		final var entity = updateStatementOutcomeEntity(statementOutcomeRepository.getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId), statementOutcome);
 		return toStatementOutcome(statementOutcomeRepository.save(entity));
+	}
+
+	// =================================================================
+	// NoteCategory operations
+	// =================================================================
+
+	public String createNoteCategory(final String namespace, final String municipalityId, final NoteCategory noteCategory) {
+		if (noteCategoryRepository.existsByNamespaceAndMunicipalityIdAndName(namespace, municipalityId, noteCategory.getName())) {
+			throw Problem.valueOf(BAD_REQUEST, ITEM_ALREADY_EXISTS_IN_NAMESPACE_FOR_MUNICIPALITY_ID.formatted(NOTE_CATEGORY, noteCategory.getName(), namespace, municipalityId));
+		}
+
+		return noteCategoryRepository.save(toNoteCategoryEntity(namespace, municipalityId, noteCategory)).getId();
+	}
+
+	public NoteCategory getNoteCategory(final String namespace, final String municipalityId, final String id) {
+		return toNoteCategory(requireNoteCategory(namespace, municipalityId, id));
+	}
+
+	public List<NoteCategory> findNoteCategories(final String namespace, final String municipalityId, final Sort sort) {
+		return noteCategoryRepository.findAllByNamespaceAndMunicipalityId(namespace, municipalityId, getDefaultSortIfUnsorted(sort))
+			.stream()
+			.map(MetadataMapper::toNoteCategory)
+			.toList();
+	}
+
+	/**
+	 * Removes the category from those a note may be given from now on. A note holds its category by name, so the notes
+	 * already given it keep it.
+	 */
+	public void deleteNoteCategory(final String namespace, final String municipalityId, final String id) {
+		noteCategoryRepository.delete(requireNoteCategory(namespace, municipalityId, id));
+	}
+
+	public NoteCategory updateNoteCategory(final String namespace, final String municipalityId, final String id, final NoteCategory noteCategory) {
+		final var entity = requireNoteCategory(namespace, municipalityId, id);
+
+		if (nonNull(noteCategory.getName()) && noteCategoryRepository.existsByNamespaceAndMunicipalityIdAndNameAndIdNot(namespace, municipalityId, noteCategory.getName(), id)) {
+			throw Problem.valueOf(BAD_REQUEST, ITEM_ALREADY_EXISTS_IN_NAMESPACE_FOR_MUNICIPALITY_ID.formatted(NOTE_CATEGORY, noteCategory.getName(), namespace, municipalityId));
+		}
+
+		return toNoteCategory(noteCategoryRepository.save(updateNoteCategoryEntity(entity, noteCategory)));
+	}
+
+	private NoteCategoryEntity requireNoteCategory(final String namespace, final String municipalityId, final String id) {
+		return noteCategoryRepository.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)
+			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, ITEM_NOT_PRESENT_IN_NAMESPACE_FOR_MUNICIPALITY_ID.formatted(NOTE_CATEGORY, id, namespace, municipalityId)));
 	}
 }

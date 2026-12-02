@@ -37,6 +37,7 @@ class MetadataResponseTest {
 		final var decisionOutcomes = List.of(DecisionOutcome.create().withName("APPROVAL"));
 		final var statementOutcomes = List.of(StatementOutcome.create().withName("SUPPORTS"));
 		final var resolutionCodes = List.of(ResolutionCode.create().withName("SOLVED"));
+		final var noteCategories = List.of(NoteCategory.create().withName("PHONE_CALL"));
 
 		final var response = MetadataResponse.create()
 			.withCategories(categories)
@@ -47,7 +48,8 @@ class MetadataResponseTest {
 			.withPhases(phases)
 			.withDecisionOutcomes(decisionOutcomes)
 			.withStatementOutcomes(statementOutcomes)
-			.withResolutionCodes(resolutionCodes);
+			.withResolutionCodes(resolutionCodes)
+			.withNoteCategories(noteCategories);
 
 		assertThat(response.getCategories()).isEqualTo(categories);
 		assertThat(response.getExternalIdTypes()).isEqualTo(externalIdTypes);
@@ -58,6 +60,7 @@ class MetadataResponseTest {
 		assertThat(response.getDecisionOutcomes()).isEqualTo(decisionOutcomes);
 		assertThat(response.getStatementOutcomes()).isEqualTo(statementOutcomes);
 		assertThat(response.getResolutionCodes()).isEqualTo(resolutionCodes);
+		assertThat(response.getNoteCategories()).isEqualTo(noteCategories);
 	}
 
 	@Test

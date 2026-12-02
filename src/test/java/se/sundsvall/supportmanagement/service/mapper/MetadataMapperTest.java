@@ -16,6 +16,7 @@ import se.sundsvall.supportmanagement.api.model.metadata.ExternalIdType;
 import se.sundsvall.supportmanagement.api.model.metadata.Label;
 import se.sundsvall.supportmanagement.api.model.metadata.LabelAttribute;
 import se.sundsvall.supportmanagement.api.model.metadata.MeasureType;
+import se.sundsvall.supportmanagement.api.model.metadata.NoteCategory;
 import se.sundsvall.supportmanagement.api.model.metadata.Phase;
 import se.sundsvall.supportmanagement.api.model.metadata.PhaseTransition;
 import se.sundsvall.supportmanagement.api.model.metadata.ResolutionCode;
@@ -29,6 +30,7 @@ import se.sundsvall.supportmanagement.integration.db.model.ExternalIdTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.LabelAttributeEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.MeasureTypeEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteCategoryEntity;
 import se.sundsvall.supportmanagement.integration.db.model.PhaseEntity;
 import se.sundsvall.supportmanagement.integration.db.model.PhaseTransitionEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ResolutionCodeEntity;
@@ -1073,5 +1075,85 @@ class MetadataMapperTest {
 	void updateStatementOutcomeEntityWithNull() {
 		final var entity = StatementOutcomeEntity.create().withName("name");
 		assertThat(MetadataMapper.updateStatementOutcomeEntity(entity, null)).isEqualTo(entity);
+	}
+
+	// =================================================================
+	// NoteCategory tests
+	// =================================================================
+
+	@Test
+	void toNoteCategory() {
+		final var created = OffsetDateTime.now().minusDays(1);
+		final var modified = OffsetDateTime.now();
+
+		final var entity = NoteCategoryEntity.create()
+			.withId("id")
+			.withNamespace("namespace")
+			.withMunicipalityId("municipalityId")
+			.withCreated(created)
+			.withModified(modified)
+			.withName("PHONE_CALL")
+			.withDisplayName("Telefonsamtal")
+			.withSortOrder(1)
+			.withDeprecated(true);
+
+		assertThat(MetadataMapper.toNoteCategory(entity)).isEqualTo(NoteCategory.create()
+			.withId("id")
+			.withCreated(created)
+			.withModified(modified)
+			.withName("PHONE_CALL")
+			.withDisplayName("Telefonsamtal")
+			.withSortOrder(1)
+			.withDeprecated(true));
+	}
+
+	@Test
+	void toNoteCategoryForNull() {
+		assertThat(MetadataMapper.toNoteCategory(null)).isNull();
+	}
+
+	@ParameterizedTest
+	@MethodSource(value = "toNoteCategoryEntityArguments")
+	void toNoteCategoryEntity(final String namespace, final String municipalityId, final NoteCategory noteCategory, final NoteCategoryEntity expectedResult) {
+		assertThat(MetadataMapper.toNoteCategoryEntity(namespace, municipalityId, noteCategory)).isEqualTo(expectedResult);
+	}
+
+	private static Stream<Arguments> toNoteCategoryEntityArguments() {
+		return Stream.of(
+			Arguments.of("namespace", "municipalityId", null, null),
+			Arguments.of("namespace", null, NoteCategory.create().withName("name"), null),
+			Arguments.of(null, "municipalityId", NoteCategory.create().withName("name"), null),
+			Arguments.of("namespace", "municipalityId", NoteCategory.create().withName("name").withDisplayName("displayName").withSortOrder(2).withDeprecated(true),
+				NoteCategoryEntity.create().withNamespace("namespace").withMunicipalityId("municipalityId").withName("name").withDisplayName("displayName").withSortOrder(2).withDeprecated(true)),
+			Arguments.of("namespace", "municipalityId", NoteCategory.create().withName("name"),
+				NoteCategoryEntity.create().withNamespace("namespace").withMunicipalityId("municipalityId").withName("name").withDeprecated(false)));
+	}
+
+	@Test
+	void updateNoteCategoryEntity() {
+		final var entity = NoteCategoryEntity.create().withName("oldName").withDisplayName("oldDisplayName").withSortOrder(1);
+
+		final var result = MetadataMapper.updateNoteCategoryEntity(entity, NoteCategory.create()
+			.withName("newName")
+			.withDisplayName("newDisplayName")
+			.withSortOrder(2)
+			.withDeprecated(true));
+
+		assertThat(result).isEqualTo(NoteCategoryEntity.create().withName("newName").withDisplayName("newDisplayName").withSortOrder(2).withDeprecated(true));
+	}
+
+	@Test
+	void updateNoteCategoryEntityLeavesOmittedFieldsAlone() {
+		final var entity = NoteCategoryEntity.create().withName("PHONE_CALL").withDisplayName("displayName").withSortOrder(1).withDeprecated(true);
+
+		final var result = MetadataMapper.updateNoteCategoryEntity(entity, NoteCategory.create());
+
+		assertThat(result).isEqualTo(NoteCategoryEntity.create().withName("PHONE_CALL").withDisplayName("displayName").withSortOrder(1).withDeprecated(true));
+	}
+
+	@Test
+	void updateNoteCategoryEntityWithNull() {
+		final var entity = NoteCategoryEntity.create().withName("name");
+		assertThat(MetadataMapper.updateNoteCategoryEntity(entity, null)).isEqualTo(entity);
 	}
 }
