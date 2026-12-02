@@ -91,10 +91,15 @@ class HandoverIT extends AbstractAppTest {
 		assertThat(errandsRepository.findById(idempotency.getNewErrandId())).isPresent();
 	}
 
+	/**
+	 * Below the label roots KC and IT/SUPPORT the trees of the two namespaces are alike, but the lost keycard of the source
+	 * (BORTTAPPAT) is spelled BORTTAPPAD in the target. Nothing is suggested; the five nearest target labels are returned
+	 * with BORTTAPPAD first, while FAKTURA is too far away and IT/HARDVARA is outside the target root.
+	 */
 	@Test
-	void test03_previewHandoverWithLabelMappings() {
+	void test03_previewHandoverSuggestsTheNearestLabels() {
 		setupCall()
-			.withServicePath(PATH + "/1be673c0-6ba3-4fb0-af4a-43acf23389f6" + PREVIEW)
+			.withServicePath(PATH + "/aa970000-0000-0000-0000-0000000000e1" + PREVIEW)
 			.withHttpMethod(POST)
 			.withRequest(REQUEST_FILE)
 			.withExpectedResponseStatus(OK)
@@ -377,14 +382,42 @@ class HandoverIT extends AbstractAppTest {
 	}
 
 	/**
-	 * The classification labels of the target sit under a root of their own, which the source lacks. CATEGORY-1/TYPE-1 is
-	 * still an exact match on the classification path, while TYPE-2 has several equally good best effort candidates and is
-	 * therefore not suggested.
+	 * The labels of the target sit under a root of their own, which the source lacks; the root is given as the target label
+	 * root. CATEGORY-1/TYPE-1 is then an exact match below it, while CATEGORY-1/TYPE-2 is not and gets the five nearest
+	 * candidates by edit distance, without a suggestion.
 	 */
 	@Test
-	void test20_previewHandoverSuggestsLabelsOnTheClassificationPath() {
+	void test20_previewHandoverSuggestsLabelsBelowTheLabelRoots() {
 		setupCall()
 			.withServicePath(PATH + "/aa980000-0000-0000-0000-0000000000e1" + PREVIEW)
+			.withHttpMethod(POST)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(CONTENT_TYPE, List.of(APPLICATION_JSON_VALUE))
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test21_previewHandoverWithNonExistingLabelRoot() {
+		setupCall()
+			.withServicePath(PATH + "/aa980000-0000-0000-0000-0000000000e1" + PREVIEW)
+			.withHttpMethod(POST)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(BAD_REQUEST)
+			.withExpectedResponseHeader(CONTENT_TYPE, List.of(APPLICATION_PROBLEM_JSON_VALUE))
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Both leaves of the errand, KC/BEHORIGHET/NYCKELKORT/TRASIGT and KC/BEHORIGHET/LOSENORD, have a target label at the
+	 * same path below IT/SUPPORT, and are suggested as exact matches. Their ancestors get no mapping of their own.
+	 */
+	@Test
+	void test22_previewHandoverWithExactLabelMatches() {
+		setupCall()
+			.withServicePath(PATH + "/aa970000-0000-0000-0000-0000000000e2" + PREVIEW)
 			.withHttpMethod(POST)
 			.withRequest(REQUEST_FILE)
 			.withExpectedResponseStatus(OK)

@@ -19,10 +19,10 @@ public class LabelMapping {
 	@Schema(description = "Auto-suggested target label id, or null if no match was found", examples = "uuid-b")
 	private String suggestedTargetId;
 
-	@Schema(description = "Reason the target was suggested, or null if no candidate matched. BEST_EFFORT without a suggestedTargetId means several candidates matched equally well")
+	@Schema(description = "Reason the target was suggested, or null if there was no candidate below the target label root. BEST_EFFORT comes without a suggestedTargetId")
 	private MatchReason matchReason;
 
-	@Schema(description = "The best effort candidates, ranked with the best match first. Empty unless matchReason is BEST_EFFORT")
+	@Schema(description = "The nearest candidates by edit distance on the resource path below the label roots, at most five, the nearest first. Empty unless matchReason is BEST_EFFORT")
 	private List<LabelCandidate> matchCandidates;
 
 	public static LabelMapping create() {

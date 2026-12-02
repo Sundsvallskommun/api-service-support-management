@@ -226,6 +226,38 @@ class HandoverPreviewServiceTest {
 	}
 
 	@Test
+	void previewHandoverWithUnknownSourceLabelRoot() {
+		when(namespaceConfigRepositoryMock.existsByNamespaceAndMunicipalityId(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID)).thenReturn(true);
+		when(metadataLabelRepositoryMock.findByNamespaceAndMunicipalityIdAndResourcePath(NAMESPACE, MUNICIPALITY_ID, "MISSING")).thenReturn(Optional.empty());
+
+		final var request = request().withSourceLabelRoot("MISSING");
+		final var e = assertThrows(ThrowableProblem.class, () -> service.previewHandover(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request));
+
+		assertThat(e.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(e.getMessage()).isEqualTo("Bad Request: Label root 'MISSING' does not exist in namespace 'namespace' for municipality '2281'");
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.ERRAND, R);
+		verify(namespaceConfigRepositoryMock).existsByNamespaceAndMunicipalityId(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID);
+		verify(metadataLabelRepositoryMock).findByNamespaceAndMunicipalityIdAndResourcePath(NAMESPACE, MUNICIPALITY_ID, "MISSING");
+		verifyNoMoreOnAllMocks();
+	}
+
+	@Test
+	void previewHandoverWithUnknownTargetLabelRoot() {
+		when(namespaceConfigRepositoryMock.existsByNamespaceAndMunicipalityId(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID)).thenReturn(true);
+		when(metadataLabelRepositoryMock.findByNamespaceAndMunicipalityIdAndResourcePath(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID, "MISSING")).thenReturn(Optional.empty());
+
+		final var request = request().withTargetLabelRoot("MISSING");
+		final var e = assertThrows(ThrowableProblem.class, () -> service.previewHandover(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request));
+
+		assertThat(e.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(e.getMessage()).isEqualTo("Bad Request: Label root 'MISSING' does not exist in namespace 'OTHER_NAMESPACE' for municipality '2262'");
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.ERRAND, R);
+		verify(namespaceConfigRepositoryMock).existsByNamespaceAndMunicipalityId(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID);
+		verify(metadataLabelRepositoryMock).findByNamespaceAndMunicipalityIdAndResourcePath(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID, "MISSING");
+		verifyNoMoreOnAllMocks();
+	}
+
+	@Test
 	void previewHandoverWhenErrandNotFound() {
 		when(namespaceConfigRepositoryMock.existsByNamespaceAndMunicipalityId(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID)).thenReturn(true);
 		when(errandsRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.empty());
@@ -253,7 +285,12 @@ class HandoverPreviewServiceTest {
 		// A 404 (schema not registered) is bypassed to a NOT_FOUND problem rather than wrapped in BAD_GATEWAY
 		when(jsonSchemaClientMock.getSchemaById(TARGET_MUNICIPALITY_ID, "missing-schema")).thenThrow(Problem.valueOf(NOT_FOUND, "no such schema"));
 
-		final var result = service.previewHandover(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request());
+		// Only the target has a root above its labels: it is given as the target label root, so ACCESS/KEYCARD is compared on
+		// both sides
+		when(metadataLabelRepositoryMock.findByNamespaceAndMunicipalityIdAndResourcePath(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID, "ROOT"))
+			.thenReturn(Optional.of(label("uuid-root", "CLASS", "Rot", "ROOT")));
+
+		final var result = service.previewHandover(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request().withTargetLabelRoot("ROOT"));
 
 		// directlyCopyable
 		assertThat(result.getDirectlyCopyable().getTitle()).isEqualTo("Trasig dörr");
@@ -277,8 +314,7 @@ class HandoverPreviewServiceTest {
 		assertThat(result.getMappingRequired().getClassification().getSuggestedCategory()).isEqualTo("SUPPORT_CASE");
 		assertThat(result.getMappingRequired().getClassification().getSuggestedType()).isEqualTo("OTHER_ISSUES");
 
-		// mappingRequired - labels (only the leaf ACCESS/KEYCARD is mapped, an exact match on its classification path, resolved
-		// among the labels of the errand, although only the target has a root)
+		// mappingRequired - labels (only the leaf ACCESS/KEYCARD is mapped, an exact match on the path below the target root)
 		assertThat(result.getMappingRequired().getLabels().getCandidates()).extracting(LabelCandidate::getId).containsExactly("uuid-root", "uuid-access", "uuid-b");
 		assertThat(result.getMappingRequired().getLabels().getMappings())
 			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
@@ -302,6 +338,7 @@ class HandoverPreviewServiceTest {
 			Warning.roleNotInTarget("EXTERNAL_REPORTER"),
 			Warning.parameterSchemaMismatch("orgUnit", "jsonSchema 'missing-schema' not registered in target"));
 
+		verify(metadataLabelRepositoryMock).findByNamespaceAndMunicipalityIdAndResourcePath(TARGET_NAMESPACE, TARGET_MUNICIPALITY_ID, "ROOT");
 		verifyAuthorizationAndErrandLoad();
 		verifyTargetMetadataReads();
 		verifySourceStatusRead();

@@ -105,6 +105,16 @@
 					"matchReason": "BEST_EFFORT",
 					"matchCandidates": [
 						{
+							"id": "aa980000-0000-0000-0000-000000000003",
+							"displayName": "Typ 1",
+							"resourcePath": "ROOT-HANDOVER/CATEGORY-1/TYPE-1",
+							"displayNameChain": [
+								"Rot",
+								"Kategori 1",
+								"Typ 1"
+							]
+						},
+						{
 							"id": "aa980000-0000-0000-0000-000000000005",
 							"displayName": "Typ A2",
 							"resourcePath": "ROOT-HANDOVER/CATEGORY-A/TYPE-2",
@@ -131,6 +141,15 @@
 							"displayNameChain": [
 								"Rot",
 								"Kategori 1"
+							]
+						},
+						{
+							"id": "aa980000-0000-0000-0000-000000000004",
+							"displayName": "Kategori A",
+							"resourcePath": "ROOT-HANDOVER/CATEGORY-A",
+							"displayNameChain": [
+								"Rot",
+								"Kategori A"
 							]
 						}
 					]

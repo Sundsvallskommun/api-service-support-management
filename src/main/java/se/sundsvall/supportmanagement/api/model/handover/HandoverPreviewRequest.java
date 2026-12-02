@@ -22,6 +22,13 @@ public class HandoverPreviewRequest {
 	@ValidMunicipalityId
 	private String targetMunicipalityId;
 
+	@Schema(description = "Resource path of the label in the source namespace below which the labels of the errand are mapped. Labels of the errand outside it get no mapping. Left out, every label of the errand is mapped", examples = "ACCESS")
+	private String sourceLabelRoot;
+
+	@Schema(description = "Resource path of the label in the target namespace below which the source labels are matched. The paths below the two roots are compared, without the roots themselves. Left out, every label of the target namespace is matched",
+		examples = "SUPPORT/ACCESS")
+	private String targetLabelRoot;
+
 	public static HandoverPreviewRequest create() {
 		return new HandoverPreviewRequest();
 	}
@@ -52,9 +59,35 @@ public class HandoverPreviewRequest {
 		return this;
 	}
 
+	public String getSourceLabelRoot() {
+		return sourceLabelRoot;
+	}
+
+	public void setSourceLabelRoot(final String sourceLabelRoot) {
+		this.sourceLabelRoot = sourceLabelRoot;
+	}
+
+	public HandoverPreviewRequest withSourceLabelRoot(final String sourceLabelRoot) {
+		this.sourceLabelRoot = sourceLabelRoot;
+		return this;
+	}
+
+	public String getTargetLabelRoot() {
+		return targetLabelRoot;
+	}
+
+	public void setTargetLabelRoot(final String targetLabelRoot) {
+		this.targetLabelRoot = targetLabelRoot;
+	}
+
+	public HandoverPreviewRequest withTargetLabelRoot(final String targetLabelRoot) {
+		this.targetLabelRoot = targetLabelRoot;
+		return this;
+	}
+
 	@Override
 	public int hashCode() {
-		return Objects.hash(targetNamespace, targetMunicipalityId);
+		return Objects.hash(targetNamespace, targetMunicipalityId, sourceLabelRoot, targetLabelRoot);
 	}
 
 	@Override
@@ -65,11 +98,13 @@ public class HandoverPreviewRequest {
 		if (!(obj instanceof final HandoverPreviewRequest other)) {
 			return false;
 		}
-		return Objects.equals(targetNamespace, other.targetNamespace) && Objects.equals(targetMunicipalityId, other.targetMunicipalityId);
+		return Objects.equals(targetNamespace, other.targetNamespace) && Objects.equals(targetMunicipalityId, other.targetMunicipalityId)
+			&& Objects.equals(sourceLabelRoot, other.sourceLabelRoot) && Objects.equals(targetLabelRoot, other.targetLabelRoot);
 	}
 
 	@Override
 	public String toString() {
-		return "HandoverPreviewRequest [targetNamespace=" + targetNamespace + ", targetMunicipalityId=" + targetMunicipalityId + "]";
+		return "HandoverPreviewRequest [targetNamespace=" + targetNamespace + ", targetMunicipalityId=" + targetMunicipalityId + ", sourceLabelRoot=" + sourceLabelRoot
+			+ ", targetLabelRoot=" + targetLabelRoot + "]";
 	}
 }
