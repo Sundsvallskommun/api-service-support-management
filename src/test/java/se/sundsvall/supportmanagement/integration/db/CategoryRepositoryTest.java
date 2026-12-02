@@ -174,6 +174,22 @@ class CategoryRepositoryTest {
 	}
 
 	@Test
+	void findByIdAndNamespaceAndMunicipalityId() {
+		// Setup
+		final var id = "aa000000-0000-0000-0000-000000000100";
+		final var municipalityId = "2281";
+		final var namespace = "namespace-1";
+
+		// Execution & assertion
+		assertThat(categoryRepository.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).hasValueSatisfying(categoryEntity -> {
+			assertThat(categoryEntity.getId()).isEqualTo(id);
+			assertThat(categoryEntity.getName()).isEqualTo("category-1");
+		});
+		assertThat(categoryRepository.findByIdAndNamespaceAndMunicipalityId(id, "namespace-2", municipalityId)).isEmpty();
+		assertThat(categoryRepository.findByIdAndNamespaceAndMunicipalityId(id, namespace, "2309")).isEmpty();
+	}
+
+	@Test
 	void existsByIdAndNamespaceAndMunicipalityId() {
 		// Setup
 		final var municipalityId = "2281";

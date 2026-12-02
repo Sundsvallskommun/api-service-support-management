@@ -846,16 +846,15 @@ class MetadataServiceTest {
 			TypeEntity.create().withName("TYPE_4").withDisplayName("Type-4")));
 
 		// Mock
-		when(categoryRepositoryMock.existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(true);
-		when(categoryRepositoryMock.getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(entity);
+		when(categoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.of(entity));
 
 		// Call
 		final var result = metadataService.findTypesByCategoryId(namespace, municipalityId, id);
 
 		// Verifications
 		assertThat(result).hasSize(4).extracting(Type::getName).containsExactly("TYPE_6", "TYPE_3", "TYPE_4", "TYPE_5");
-		verify(categoryRepositoryMock).existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
-		verify(categoryRepositoryMock).getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(categoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verifyNoMoreInteractions(categoryRepositoryMock);
 		verifyNoInteractions(statusRepositoryMock, externalIdTypeRepositoryMock, metadataLabelRepositoryMock, roleRepositoryMock, validationRepositoryMock);
 	}
 
@@ -866,13 +865,16 @@ class MetadataServiceTest {
 		final var namespace = "namespace";
 		final var municipalityId = "municipalityId";
 
+		// Mock
+		when(categoryRepositoryMock.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).thenReturn(Optional.empty());
+
 		// Call
 		final var e = assertThrows(ThrowableProblem.class, () -> metadataService.findTypesByCategoryId(namespace, municipalityId, id));
 
 		// Verifications
 		assertThat(e.getStatus()).isEqualTo(NOT_FOUND);
 		assertThat(e.getMessage()).isEqualTo("Not Found: Category '%s' is not present in namespace 'namespace' for municipalityId 'municipalityId'".formatted(id));
-		verify(categoryRepositoryMock).existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
+		verify(categoryRepositoryMock).findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId);
 		verifyNoMoreInteractions(categoryRepositoryMock);
 		verifyNoInteractions(statusRepositoryMock, externalIdTypeRepositoryMock, metadataLabelRepositoryMock, roleRepositoryMock, validationRepositoryMock);
 	}

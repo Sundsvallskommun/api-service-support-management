@@ -1190,11 +1190,11 @@ public class MetadataService {
 	}
 
 	public List<Type> findTypesByCategoryId(final String namespace, final String municipalityId, final String id) {
-		if (!categoryRepository.existsByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)) {
-			throw Problem.valueOf(NOT_FOUND, ITEM_NOT_PRESENT_IN_NAMESPACE_FOR_MUNICIPALITY_ID.formatted(CATEGORY, id, namespace, municipalityId));
-		}
+		final var category = categoryRepository.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)
+			.map(MetadataMapper::toCategory)
+			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, ITEM_NOT_PRESENT_IN_NAMESPACE_FOR_MUNICIPALITY_ID.formatted(CATEGORY, id, namespace, municipalityId)));
 
-		return ofNullable(toCategory(categoryRepository.getByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId)).getTypes())
+		return ofNullable(category.getTypes())
 			.orElse(emptyList())
 			.stream()
 			.sorted(comparing(Type::getDisplayName, nullsFirst(naturalOrder())))
