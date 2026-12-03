@@ -29567,7 +29567,6 @@ components:
           description: Text of the note. Required when the note is created
           examples:
           - Sökanden ringde och frågade efter beslutet.
-          maxLength: 2048
           minLength: 1
         category:
           type: string

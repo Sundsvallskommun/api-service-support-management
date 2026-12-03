@@ -50,14 +50,11 @@ public class Note {
 	})
 	private String subject;
 
-	@Schema(description = "Text of the note. Required when the note is created", examples = "Sökanden ringde och frågade efter beslutet.", minLength = 1, maxLength = 2048)
+	@Schema(description = "Text of the note. Required when the note is created", examples = "Sökanden ringde och frågade efter beslutet.", minLength = 1)
 	@NotBlank(groups = {
 		Default.class, OnCreate.class
 	})
 	@NullOrNotBlank(groups = OnUpdate.class)
-	@Size(max = 2048, groups = {
-		Default.class, OnCreate.class, OnUpdate.class
-	})
 	private String body;
 
 	@Schema(description = "Category of the note, one of the note categories registered for the namespace", examples = "PHONE_CALL", maxLength = 255)

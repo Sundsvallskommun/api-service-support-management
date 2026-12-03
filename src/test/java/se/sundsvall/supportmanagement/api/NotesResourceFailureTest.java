@@ -146,11 +146,10 @@ class NotesResourceFailureTest {
 		assertViolations(post(PATH_VARIABLES, Note.create()
 			.withRole("x".repeat(256))
 			.withSubject("x".repeat(256))
-			.withBody("x".repeat(2049))
+			.withBody("body")
 			.withCategory("x".repeat(256))),
 			tuple("role", "size must be between 0 and 255"),
 			tuple("subject", "size must be between 0 and 255"),
-			tuple("body", "size must be between 0 and 2048"),
 			tuple("category", "size must be between 0 and 255"));
 
 		verifyNoInteractions(serviceMock);
@@ -282,11 +281,9 @@ class NotesResourceFailureTest {
 		assertViolations(patch(PATH_VARIABLES, Note.create()
 			.withRole("x".repeat(256))
 			.withSubject("x".repeat(256))
-			.withBody("x".repeat(2049))
 			.withCategory("x".repeat(256))),
 			tuple("role", "size must be between 0 and 255"),
 			tuple("subject", "size must be between 0 and 255"),
-			tuple("body", "size must be between 0 and 2048"),
 			tuple("category", "size must be between 0 and 255"));
 
 		verifyNoInteractions(serviceMock);

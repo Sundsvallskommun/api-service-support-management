@@ -34,6 +34,7 @@ class NotesResourceTest {
 	private static final String ERRAND_ID = randomUUID().toString();
 	private static final String NOTE_ID = randomUUID().toString();
 	private static final Map<String, String> PATH_VARIABLES = Map.of("namespace", NAMESPACE, "municipalityId", MUNICIPALITY_ID, "errandId", ERRAND_ID, "noteId", NOTE_ID);
+	private static final int LONG_BODY_LENGTH = 100_000;
 
 	@Autowired
 	private WebTestClient webTestClient;
@@ -80,6 +81,27 @@ class NotesResourceTest {
 
 		// Arrange
 		final var note = validNote().withParticipants(IntStream.range(0, 100).mapToObj(i -> NoteParticipant.create().withName("name-" + i)).toList());
+		when(serviceMock.createNote(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(Note.class))).thenReturn(NOTE_ID);
+
+		// Act & Assert
+		webTestClient.post()
+			.uri(builder -> builder.path(PATH).build(PATH_VARIABLES))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(note)
+			.exchange()
+			.expectStatus().isCreated();
+
+		verify(serviceMock).createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, note);
+	}
+
+	/**
+	 * The text of a note has no upper bound on its length.
+	 */
+	@Test
+	void createNoteWithLongBody() {
+
+		// Arrange
+		final var note = validNote().withBody("x".repeat(LONG_BODY_LENGTH));
 		when(serviceMock.createNote(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(Note.class))).thenReturn(NOTE_ID);
 
 		// Act & Assert
@@ -190,6 +212,29 @@ class NotesResourceTest {
 
 		// Assert
 		assertThat(response.getSubject()).isEqualTo("new subject");
+		verify(serviceMock).updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, "\"2\"", patch);
+	}
+
+	/**
+	 * A patch may replace the text of a note with one of any length.
+	 */
+	@Test
+	void updateNoteWithLongBody() {
+
+		// Arrange
+		final var patch = Note.create().withBody("x".repeat(LONG_BODY_LENGTH));
+		when(serviceMock.updateNote(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(NOTE_ID), eq("\"2\""), any(Note.class)))
+			.thenReturn(Note.create().withId(NOTE_ID).withVersion(3L));
+
+		// Act & Assert
+		webTestClient.patch()
+			.uri(builder -> builder.path(PATH_WITH_ID).build(PATH_VARIABLES))
+			.header(IF_MATCH, "\"2\"")
+			.contentType(APPLICATION_JSON)
+			.bodyValue(patch)
+			.exchange()
+			.expectStatus().isOk();
+
 		verify(serviceMock).updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, "\"2\"", patch);
 	}
 
