@@ -87,7 +87,7 @@ public class NoteService {
 	public FindNotesResponse findNotes(final String namespace, final String municipalityId, final String errandId, final FindNotesRequest request) {
 		accessControlService.verifyExistingErrandAndAuthorization(namespace, municipalityId, errandId, ProtectedResource.NOTE, LR);
 
-		final var specification = ofErrand(namespace, municipalityId, errandId, request.getRole(), request.getPartyId(), request.getCategory());
+		final var specification = ofErrand(namespace, municipalityId, errandId, request.getRole(), request.getCategory());
 		final var pageable = PageRequest.of(request.getPage() - 1, request.getLimit(), NEWEST_FIRST);
 
 		return toFindNotesResponse(pageable.getOffset() > Integer.MAX_VALUE

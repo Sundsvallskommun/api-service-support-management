@@ -24,7 +24,6 @@ class NoteMapperTest {
 
 	private static final String NAMESPACE = "namespace";
 	private static final String MUNICIPALITY_ID = "2281";
-	private static final String PARTY_ID = "81471222-5798-11e9-ae24-57fa13b361e1";
 
 	private static NoteParticipant participant(final String name) {
 		return NoteParticipant.create()
@@ -48,7 +47,6 @@ class NoteMapperTest {
 		return NoteEntity.create()
 			.withId("noteId")
 			.withRole("FIRST_LINE_SUPPORT")
-			.withPartyId(PARTY_ID)
 			.withSubject("subject")
 			.withBody("body")
 			.withCategory("PHONE_CALL")
@@ -67,7 +65,6 @@ class NoteMapperTest {
 		final var note = Note.create()
 			.withId("ignoredId")
 			.withRole("FIRST_LINE_SUPPORT")
-			.withPartyId(PARTY_ID)
 			.withSubject("subject")
 			.withBody("body")
 			.withCategory("PHONE_CALL")
@@ -86,7 +83,6 @@ class NoteMapperTest {
 		assertThat(result.getNamespace()).isEqualTo(NAMESPACE);
 		assertThat(result.getMunicipalityId()).isEqualTo(MUNICIPALITY_ID);
 		assertThat(result.getRole()).isEqualTo("FIRST_LINE_SUPPORT");
-		assertThat(result.getPartyId()).isEqualTo(PARTY_ID);
 		assertThat(result.getSubject()).isEqualTo("subject");
 		assertThat(result.getBody()).isEqualTo("body");
 		assertThat(result.getCategory()).isEqualTo("PHONE_CALL");
@@ -117,7 +113,6 @@ class NoteMapperTest {
 		final var entity = storedNote();
 		final var patch = Note.create()
 			.withRole("CASEWORKER")
-			.withPartyId("a1b2c3d4-0000-0000-0000-000000000001")
 			.withSubject("new subject")
 			.withBody("new body")
 			.withCategory("GENERAL")
@@ -129,7 +124,6 @@ class NoteMapperTest {
 		// Assert
 		assertThat(result).isSameAs(entity);
 		assertThat(result.getRole()).isEqualTo("CASEWORKER");
-		assertThat(result.getPartyId()).isEqualTo("a1b2c3d4-0000-0000-0000-000000000001");
 		assertThat(result.getSubject()).isEqualTo("new subject");
 		assertThat(result.getBody()).isEqualTo("new body");
 		assertThat(result.getCategory()).isEqualTo("GENERAL");
@@ -220,7 +214,6 @@ class NoteMapperTest {
 		assertThat(result).hasNoNullFieldsOrProperties();
 		assertThat(result.getId()).isEqualTo("noteId");
 		assertThat(result.getRole()).isEqualTo("FIRST_LINE_SUPPORT");
-		assertThat(result.getPartyId()).isEqualTo(PARTY_ID);
 		assertThat(result.getSubject()).isEqualTo("subject");
 		assertThat(result.getBody()).isEqualTo("body");
 		assertThat(result.getCategory()).isEqualTo("PHONE_CALL");

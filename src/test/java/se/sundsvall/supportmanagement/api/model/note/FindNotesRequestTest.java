@@ -1,6 +1,5 @@
 package se.sundsvall.supportmanagement.api.model.note;
 
-import java.util.UUID;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +30,6 @@ class FindNotesRequestTest {
 		final var page = 2;
 		final var limit = 10;
 		final var role = "FIRST_LINE_SUPPORT";
-		final var partyId = UUID.randomUUID().toString();
 		final var category = "PHONE_CALL";
 
 		// Act
@@ -39,7 +37,6 @@ class FindNotesRequestTest {
 			.withPage(page)
 			.withLimit(limit)
 			.withRole(role)
-			.withPartyId(partyId)
 			.withCategory(category);
 
 		// Assert
@@ -47,7 +44,6 @@ class FindNotesRequestTest {
 		assertThat(result.getPage()).isEqualTo(page);
 		assertThat(result.getLimit()).isEqualTo(limit);
 		assertThat(result.getRole()).isEqualTo(role);
-		assertThat(result.getPartyId()).isEqualTo(partyId);
 		assertThat(result.getCategory()).isEqualTo(category);
 	}
 

@@ -40,7 +40,6 @@ class NoteTest {
 		// Arrange
 		final var id = "id";
 		final var role = "FIRST_LINE_SUPPORT";
-		final var partyId = "81471222-5798-11e9-ae24-57fa13b361e1";
 		final var subject = "subject";
 		final var body = "body";
 		final var category = "PHONE_CALL";
@@ -55,7 +54,6 @@ class NoteTest {
 		final var result = Note.create()
 			.withId(id)
 			.withRole(role)
-			.withPartyId(partyId)
 			.withSubject(subject)
 			.withBody(body)
 			.withCategory(category)
@@ -70,7 +68,6 @@ class NoteTest {
 		assertThat(result).hasNoNullFieldsOrProperties();
 		assertThat(result.getId()).isEqualTo(id);
 		assertThat(result.getRole()).isEqualTo(role);
-		assertThat(result.getPartyId()).isEqualTo(partyId);
 		assertThat(result.getSubject()).isEqualTo(subject);
 		assertThat(result.getBody()).isEqualTo(body);
 		assertThat(result.getCategory()).isEqualTo(category);

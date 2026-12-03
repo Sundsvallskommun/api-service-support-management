@@ -147,13 +147,11 @@ class NotesResourceFailureTest {
 			.withRole("x".repeat(256))
 			.withSubject("x".repeat(256))
 			.withBody("x".repeat(2049))
-			.withCategory("x".repeat(256))
-			.withPartyId("invalid")),
+			.withCategory("x".repeat(256))),
 			tuple("role", "size must be between 0 and 255"),
 			tuple("subject", "size must be between 0 and 255"),
 			tuple("body", "size must be between 0 and 2048"),
-			tuple("category", "size must be between 0 and 255"),
-			tuple("partyId", UUID_MESSAGE));
+			tuple("category", "size must be between 0 and 255"));
 
 		verifyNoInteractions(serviceMock);
 	}
@@ -218,10 +216,9 @@ class NotesResourceFailureTest {
 	}
 
 	@Test
-	void findNotesWithTooLargeLimitAndInvalidPartyId() {
-		assertViolations(find(Map.of("limit", 1001, "partyId", "invalid")),
-			tuple("limit", "must be less than or equal to 1000"),
-			tuple("partyId", UUID_MESSAGE));
+	void findNotesWithTooLargeLimit() {
+		assertViolations(find(Map.of("limit", 1001)),
+			tuple("limit", "must be less than or equal to 1000"));
 
 		verifyNoInteractions(serviceMock);
 	}
@@ -286,13 +283,11 @@ class NotesResourceFailureTest {
 			.withRole("x".repeat(256))
 			.withSubject("x".repeat(256))
 			.withBody("x".repeat(2049))
-			.withCategory("x".repeat(256))
-			.withPartyId("invalid")),
+			.withCategory("x".repeat(256))),
 			tuple("role", "size must be between 0 and 255"),
 			tuple("subject", "size must be between 0 and 255"),
 			tuple("body", "size must be between 0 and 2048"),
-			tuple("category", "size must be between 0 and 255"),
-			tuple("partyId", UUID_MESSAGE));
+			tuple("category", "size must be between 0 and 255"));
 
 		verifyNoInteractions(serviceMock);
 	}

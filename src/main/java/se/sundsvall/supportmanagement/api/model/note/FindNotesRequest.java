@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.Objects;
-import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 
 import static java.lang.Integer.parseInt;
 
@@ -28,10 +27,6 @@ public class FindNotesRequest {
 
 	@Schema(description = "Role of the author", examples = "FIRST_LINE_SUPPORT")
 	private String role;
-
-	@Schema(description = "Party id (e.g. a personId or an organizationId)", examples = "81471222-5798-11e9-ae24-57fa13b361e1")
-	@ValidUuid(nullable = true)
-	private String partyId;
 
 	@Schema(description = "Category of the note", examples = "PHONE_CALL")
 	private String category;
@@ -79,19 +74,6 @@ public class FindNotesRequest {
 		return this;
 	}
 
-	public String getPartyId() {
-		return partyId;
-	}
-
-	public void setPartyId(final String partyId) {
-		this.partyId = partyId;
-	}
-
-	public FindNotesRequest withPartyId(final String partyId) {
-		this.partyId = partyId;
-		return this;
-	}
-
 	public String getCategory() {
 		return category;
 	}
@@ -117,13 +99,12 @@ public class FindNotesRequest {
 		return (page == that.page)
 			&& (limit == that.limit)
 			&& Objects.equals(role, that.role)
-			&& Objects.equals(partyId, that.partyId)
 			&& Objects.equals(category, that.category);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(page, limit, role, partyId, category);
+		return Objects.hash(page, limit, role, category);
 	}
 
 	@Override
@@ -132,7 +113,6 @@ public class FindNotesRequest {
 			"page=" + page +
 			", limit=" + limit +
 			", role='" + role + '\'' +
-			", partyId='" + partyId + '\'' +
 			", category='" + category + '\'' +
 			'}';
 	}

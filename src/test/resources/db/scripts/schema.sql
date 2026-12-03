@@ -736,7 +736,6 @@
         errand_id varchar(255) not null,
         id varchar(255) not null,
         modified_by varchar(255),
-        party_id varchar(255),
         role varchar(255) not null,
         subject varchar(255) not null,
         body longtext not null,

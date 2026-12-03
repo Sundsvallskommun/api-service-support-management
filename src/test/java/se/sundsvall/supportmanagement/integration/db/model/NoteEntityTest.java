@@ -47,7 +47,6 @@ class NoteEntityTest {
 		final var municipalityId = "2281";
 		final var namespace = "namespace";
 		final var role = "FIRST_LINE_SUPPORT";
-		final var partyId = "81471222-5798-11e9-ae24-57fa13b361e1";
 		final var subject = "subject";
 		final var body = "body";
 		final var category = "PHONE_CALL";
@@ -65,7 +64,6 @@ class NoteEntityTest {
 			.withMunicipalityId(municipalityId)
 			.withNamespace(namespace)
 			.withRole(role)
-			.withPartyId(partyId)
 			.withSubject(subject)
 			.withBody(body)
 			.withCategory(category)
@@ -83,7 +81,6 @@ class NoteEntityTest {
 		assertThat(result.getMunicipalityId()).isEqualTo(municipalityId);
 		assertThat(result.getNamespace()).isEqualTo(namespace);
 		assertThat(result.getRole()).isEqualTo(role);
-		assertThat(result.getPartyId()).isEqualTo(partyId);
 		assertThat(result.getSubject()).isEqualTo(subject);
 		assertThat(result.getBody()).isEqualTo(body);
 		assertThat(result.getCategory()).isEqualTo(category);

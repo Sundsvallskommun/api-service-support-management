@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
-import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 import se.sundsvall.supportmanagement.api.validation.NullOrNotBlank;
 import se.sundsvall.supportmanagement.api.validation.groups.OnCreate;
 import se.sundsvall.supportmanagement.api.validation.groups.OnUpdate;
@@ -40,12 +39,6 @@ public class Note {
 		Default.class, OnCreate.class, OnUpdate.class
 	})
 	private String role;
-
-	@Schema(description = "Party id (e.g. a personId or an organizationId)", examples = "81471222-5798-11e9-ae24-57fa13b361e1")
-	@ValidUuid(nullable = true, groups = {
-		Default.class, OnCreate.class, OnUpdate.class
-	})
-	private String partyId;
 
 	@Schema(description = "Subject of the note. Required when the note is created", examples = "Samtal med sökanden", minLength = 1, maxLength = 255)
 	@NotBlank(groups = {
@@ -127,19 +120,6 @@ public class Note {
 
 	public Note withRole(final String role) {
 		this.role = role;
-		return this;
-	}
-
-	public String getPartyId() {
-		return partyId;
-	}
-
-	public void setPartyId(final String partyId) {
-		this.partyId = partyId;
-	}
-
-	public Note withPartyId(final String partyId) {
-		this.partyId = partyId;
 		return this;
 	}
 
@@ -271,7 +251,6 @@ public class Note {
 		final Note that = (Note) o;
 		return Objects.equals(id, that.id)
 			&& Objects.equals(role, that.role)
-			&& Objects.equals(partyId, that.partyId)
 			&& Objects.equals(subject, that.subject)
 			&& Objects.equals(body, that.body)
 			&& Objects.equals(category, that.category)
@@ -285,7 +264,7 @@ public class Note {
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, role, partyId, subject, body, category, participants, createdBy, modifiedBy, created, modified, version);
+		return Objects.hash(id, role, subject, body, category, participants, createdBy, modifiedBy, created, modified, version);
 	}
 
 	@Override
@@ -293,7 +272,6 @@ public class Note {
 		return "Note{" +
 			"id='" + id + '\'' +
 			", role='" + role + '\'' +
-			", partyId='" + partyId + '\'' +
 			", subject='" + subject + '\'' +
 			", body='" + body + '\'' +
 			", category='" + category + '\'' +

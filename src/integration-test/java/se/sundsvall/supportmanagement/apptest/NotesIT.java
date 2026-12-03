@@ -50,7 +50,6 @@ class NotesIT extends AbstractAppTest {
 	private static final String NOTE_2 = "a7000000-0000-0000-0000-000000000002";
 	private static final String NOTE_3 = "a7000000-0000-0000-0000-000000000003";
 	private static final String NOTE_OF_OTHER_ERRAND = "a7000000-0000-0000-0000-000000000006";
-	private static final String PARTY_ID = "81471222-5798-11e9-ae24-57fa13b361e1";
 
 	private static final String ERRAND_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + ERRAND_ID;
 	private static final String PATH = ERRAND_PATH + "/errand-notes";
@@ -168,18 +167,7 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test06_findNotesByPartyId() {
-		setupCall()
-			.withServicePath(PATH + "?partyId=" + PARTY_ID)
-			.withHttpMethod(GET)
-			.withExpectedResponseStatus(OK)
-			.withJsonAssertOptions(null)
-			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
-	}
-
-	@Test
-	void test07_findNotesByCategory() {
+	void test06_findNotesByCategory() {
 		setupCall()
 			.withServicePath(PATH + "?category=MEETING")
 			.withHttpMethod(GET)
@@ -193,7 +181,7 @@ class NotesIT extends AbstractAppTest {
 	 * The fields sent replace the stored ones, the participants as a whole, and the fields left out keep their values.
 	 */
 	@Test
-	void test08_updateNote() {
+	void test07_updateNote() {
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
 			.withHttpMethod(PATCH)
@@ -220,7 +208,7 @@ class NotesIT extends AbstractAppTest {
 	 * An empty list of participants removes them all. A patch without If-Match is not checked against the version.
 	 */
 	@Test
-	void test09_updateNoteRemovingTheParticipants() {
+	void test08_updateNoteRemovingTheParticipants() {
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
 			.withHttpMethod(PATCH)
@@ -237,7 +225,7 @@ class NotesIT extends AbstractAppTest {
 	 * A patch carrying the values the note already holds leaves its version, modified time and modifier as they were.
 	 */
 	@Test
-	void test10_updateNoteWithoutChanges() {
+	void test09_updateNoteWithoutChanges() {
 		setupCall()
 			.withServicePath(notePath(NOTE_2))
 			.withHttpMethod(PATCH)
@@ -261,7 +249,7 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test11_updateNoteWithStaleIfMatch() {
+	void test10_updateNoteWithStaleIfMatch() {
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
 			.withHttpMethod(PATCH)
@@ -282,7 +270,7 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test12_deleteNote() {
+	void test11_deleteNote() {
 		setupCall()
 			.withServicePath(notePath(NOTE_3))
 			.withHttpMethod(DELETE)
@@ -300,7 +288,7 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test13_createNoteWithoutCaller() {
+	void test12_createNoteWithoutCaller() {
 		setupCall()
 			.withServicePath(PATH)
 			.withHttpMethod(POST)
@@ -311,7 +299,7 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test14_createNoteWithCategoryTheNamespaceHasNotRegistered() {
+	void test13_createNoteWithCategoryTheNamespaceHasNotRegistered() {
 		setupCall()
 			.withServicePath(PATH)
 			.withHttpMethod(POST)
@@ -329,7 +317,7 @@ class NotesIT extends AbstractAppTest {
 	@Sql(statements = {
 		OTHER_ERRAND, NOTE_ON_OTHER_ERRAND
 	})
-	void test15_readNoteThroughAnotherErrand() {
+	void test14_readNoteThroughAnotherErrand() {
 		setupCall()
 			.withServicePath(notePath(NOTE_OF_OTHER_ERRAND))
 			.withHttpMethod(GET)
@@ -346,7 +334,7 @@ class NotesIT extends AbstractAppTest {
 
 	@Test
 	@Sql(statements = SOFT_DELETED)
-	void test16_readNoteOfSoftDeletedErrand() {
+	void test15_readNoteOfSoftDeletedErrand() {
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
 			.withHttpMethod(GET)
@@ -357,7 +345,7 @@ class NotesIT extends AbstractAppTest {
 
 	@Test
 	@Sql(statements = SOFT_DELETED)
-	void test17_createNoteOnSoftDeletedErrand() {
+	void test16_createNoteOnSoftDeletedErrand() {
 		setupCall()
 			.withServicePath(PATH)
 			.withHttpMethod(POST)
@@ -372,7 +360,7 @@ class NotesIT extends AbstractAppTest {
 	 * Creating, changing and deleting notes leaves the errand as it was: neither its version nor a revision of it moves.
 	 */
 	@Test
-	void test18_notesLeaveTheErrandAlone() {
+	void test17_notesLeaveTheErrandAlone() {
 		setupCall()
 			.withServicePath(PATH)
 			.withHttpMethod(POST)
@@ -419,7 +407,7 @@ class NotesIT extends AbstractAppTest {
 	 * and in the response alike.
 	 */
 	@Test
-	void test19_theContentOfANoteIsNeverLogged(final CapturedOutput output) {
+	void test18_theContentOfANoteIsNeverLogged(final CapturedOutput output) {
 		final var headers = setupCall()
 			.withServicePath(PATH)
 			.withHttpMethod(POST)
@@ -450,7 +438,7 @@ class NotesIT extends AbstractAppTest {
 	 * A user whose labels reach the errand at read and whom the access mapper grants the notes at read reads them.
 	 */
 	@Test
-	void test20_readWithNoteGrantAtRead() {
+	void test19_readWithNoteGrantAtRead() {
 		setupCall()
 			.withServicePath(RESOURCE_CONTROLLED_PATH)
 			.withHttpMethod(GET)
@@ -465,7 +453,7 @@ class NotesIT extends AbstractAppTest {
 	 * The same grants do not reach the writing of a note, and the notes are left as they were.
 	 */
 	@Test
-	void test21_writeWithNoteGrantAtRead() {
+	void test20_writeWithNoteGrantAtRead() {
 		setupCall()
 			.withServicePath(RESOURCE_CONTROLLED_PATH)
 			.withHttpMethod(POST)
@@ -489,7 +477,7 @@ class NotesIT extends AbstractAppTest {
 	 * A grant of the notes at read/write carries the write, though the labels reach the errand at read only.
 	 */
 	@Test
-	void test22_writeWithNoteGrantAtReadWrite() {
+	void test21_writeWithNoteGrantAtReadWrite() {
 		final var headers = setupCall()
 			.withServicePath(RESOURCE_CONTROLLED_PATH)
 			.withHttpMethod(POST)
@@ -514,7 +502,7 @@ class NotesIT extends AbstractAppTest {
 	 * Reaching the errand does not reach its notes: without a grant of the notes they are not read.
 	 */
 	@Test
-	void test23_readWithoutNoteGrant() {
+	void test22_readWithoutNoteGrant() {
 		setupCall()
 			.withServicePath(RESOURCE_CONTROLLED_PATH)
 			.withHttpMethod(GET)

@@ -4,7 +4,6 @@ create table if not exists note (
     municipality_id varchar(8)   not null,
     namespace       varchar(32)  not null,
     role            varchar(255) not null,
-    party_id        varchar(255),
     subject         varchar(255) not null,
     body            longtext     not null,
     category        varchar(255),

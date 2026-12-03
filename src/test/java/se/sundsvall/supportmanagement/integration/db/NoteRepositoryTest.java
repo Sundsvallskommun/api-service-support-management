@@ -40,7 +40,6 @@ class NoteRepositoryTest {
 	private static final String NAMESPACE = "NAMESPACE.1";
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String ERRAND_ID = "ERRAND_ID-1";
-	private static final String PARTY_ID = "11111111-1111-1111-1111-111111111111";
 
 	@Autowired
 	private NoteRepository noteRepository;
@@ -48,8 +47,8 @@ class NoteRepositoryTest {
 	@Autowired
 	private EntityManager entityManager;
 
-	private List<String> find(final String role, final String partyId, final String category) {
-		return noteRepository.findAll(ofErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, role, partyId, category), PageRequest.of(0, 100, NEWEST_FIRST)).stream()
+	private List<String> find(final String role, final String category) {
+		return noteRepository.findAll(ofErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, role, category), PageRequest.of(0, 100, NEWEST_FIRST)).stream()
 			.map(NoteEntity::getId)
 			.toList();
 	}
@@ -74,24 +73,22 @@ class NoteRepositoryTest {
 	@Test
 	@DisplayName("Verification that the notes of the errand come newest first, with notes created at the same moment in the order of their ids")
 	void findAllNewestFirst() {
-		assertThat(find(null, null, null)).containsExactly("note-3a", "note-3b", "note-2", "note-1");
+		assertThat(find(null, null)).containsExactly("note-3a", "note-3b", "note-2", "note-1");
 	}
 
 	@Test
 	@DisplayName("Verification that the notes of the errand are found in the namespace and municipality of the errand only")
 	void findAllInOtherNamespaceOrMunicipality() {
-		assertThat(noteRepository.findAll(ofErrand("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID, null, null, null))).isEmpty();
-		assertThat(noteRepository.findAll(ofErrand(NAMESPACE, "2305", ERRAND_ID, null, null, null))).isEmpty();
+		assertThat(noteRepository.findAll(ofErrand("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID, null, null))).isEmpty();
+		assertThat(noteRepository.findAll(ofErrand(NAMESPACE, "2305", ERRAND_ID, null, null))).isEmpty();
 	}
 
 	@Test
 	@DisplayName("Verification that each value sent narrows the notes to those carrying it")
 	void findAllWithFilters() {
-		assertThat(find("FIRST_LINE_SUPPORT", null, null)).containsExactly("note-3a", "note-3b", "note-1");
-		assertThat(find(null, PARTY_ID, null)).containsExactly("note-3b", "note-1");
-		assertThat(find(null, null, "PHONE_CALL")).containsExactly("note-3a", "note-1");
-		assertThat(find("FIRST_LINE_SUPPORT", PARTY_ID, "PHONE_CALL")).containsExactly("note-1");
-		assertThat(find("CASEWORKER", PARTY_ID, null)).isEmpty();
+		assertThat(find("FIRST_LINE_SUPPORT", null)).containsExactly("note-3a", "note-3b", "note-1");
+		assertThat(find(null, "PHONE_CALL")).containsExactly("note-3a", "note-2", "note-1");
+		assertThat(find("FIRST_LINE_SUPPORT", "PHONE_CALL")).containsExactly("note-3a", "note-1");
 	}
 
 	@Test

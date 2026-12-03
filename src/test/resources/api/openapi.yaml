@@ -10825,15 +10825,6 @@ paths:
           description: Role of the author
           examples:
           - FIRST_LINE_SUPPORT
-      - name: partyId
-        in: query
-        description: Party id (e.g. a personId or an organizationId)
-        required: false
-        schema:
-          type: string
-          description: Party id (e.g. a personId or an organizationId)
-          examples:
-          - 81471222-5798-11e9-ae24-57fa13b361e1
       - name: category
         in: query
         description: Category of the note
@@ -29564,11 +29555,6 @@ components:
           - FIRST_LINE_SUPPORT
           maxLength: 255
           minLength: 1
-        partyId:
-          type: string
-          description: Party id (e.g. a personId or an organizationId)
-          examples:
-          - 81471222-5798-11e9-ae24-57fa13b361e1
         subject:
           type: string
           description: Subject of the note. Required when the note is created

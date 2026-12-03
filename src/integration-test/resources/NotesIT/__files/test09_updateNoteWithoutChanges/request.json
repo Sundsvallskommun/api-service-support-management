@@ -1,0 +1,12 @@
+{
+	"role": "CASEWORKER",
+	"subject": "Platsbesök",
+	"body": "Lokalen besöktes tillsammans med miljökontoret.",
+	"category": "MEETING",
+	"participants": [
+		{
+			"name": "Sam Berg",
+			"organizationName": "Miljökontoret"
+		}
+	]
+}

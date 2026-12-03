@@ -33,7 +33,6 @@ class NotesResourceTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String ERRAND_ID = randomUUID().toString();
 	private static final String NOTE_ID = randomUUID().toString();
-	private static final String PARTY_ID = randomUUID().toString();
 	private static final Map<String, String> PATH_VARIABLES = Map.of("namespace", NAMESPACE, "municipalityId", MUNICIPALITY_ID, "errandId", ERRAND_ID, "noteId", NOTE_ID);
 
 	@Autowired
@@ -45,7 +44,6 @@ class NotesResourceTest {
 	private static Note validNote() {
 		return Note.create()
 			.withRole("FIRST_LINE_SUPPORT")
-			.withPartyId(PARTY_ID)
 			.withSubject("subject")
 			.withBody("body")
 			.withCategory("PHONE_CALL")
@@ -132,7 +130,6 @@ class NotesResourceTest {
 				.queryParam("page", 3)
 				.queryParam("limit", 1000)
 				.queryParam("role", "FIRST_LINE_SUPPORT")
-				.queryParam("partyId", PARTY_ID)
 				.queryParam("category", "PHONE_CALL")
 				.build(PATH_VARIABLES))
 			.exchange()
@@ -144,7 +141,6 @@ class NotesResourceTest {
 			.withPage(3)
 			.withLimit(1000)
 			.withRole("FIRST_LINE_SUPPORT")
-			.withPartyId(PARTY_ID)
 			.withCategory("PHONE_CALL"));
 	}
 

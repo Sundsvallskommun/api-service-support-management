@@ -29,7 +29,6 @@ public final class NoteMapper {
 			.withNamespace(namespace)
 			.withMunicipalityId(municipalityId)
 			.withRole(note.getRole())
-			.withPartyId(note.getPartyId())
 			.withSubject(note.getSubject())
 			.withBody(note.getBody())
 			.withCategory(note.getCategory())
@@ -43,7 +42,6 @@ public final class NoteMapper {
 	 */
 	public static NoteEntity updateNoteEntity(final NoteEntity entity, final Note note) {
 		ofNullable(note.getRole()).ifPresent(entity::setRole);
-		ofNullable(note.getPartyId()).ifPresent(entity::setPartyId);
 		ofNullable(note.getSubject()).ifPresent(entity::setSubject);
 		ofNullable(note.getBody()).ifPresent(entity::setBody);
 		ofNullable(note.getCategory()).ifPresent(entity::setCategory);
@@ -59,7 +57,6 @@ public final class NoteMapper {
 			.map(e -> Note.create()
 				.withId(e.getId())
 				.withRole(e.getRole())
-				.withPartyId(e.getPartyId())
 				.withSubject(e.getSubject())
 				.withBody(e.getBody())
 				.withCategory(e.getCategory())

@@ -62,10 +62,6 @@ public class NoteEntity {
 	@Column(name = "role", nullable = false)
 	private String role;
 
-	/** The party the note is about, such as a person or an organization. */
-	@Column(name = "party_id")
-	private String partyId;
-
 	@Column(name = "subject", nullable = false)
 	private String subject;
 
@@ -186,19 +182,6 @@ public class NoteEntity {
 
 	public NoteEntity withRole(final String role) {
 		this.role = role;
-		return this;
-	}
-
-	public String getPartyId() {
-		return partyId;
-	}
-
-	public void setPartyId(final String partyId) {
-		this.partyId = partyId;
-	}
-
-	public NoteEntity withPartyId(final String partyId) {
-		this.partyId = partyId;
 		return this;
 	}
 
@@ -335,7 +318,6 @@ public class NoteEntity {
 			&& Objects.equals(municipalityId, that.municipalityId)
 			&& Objects.equals(namespace, that.namespace)
 			&& Objects.equals(role, that.role)
-			&& Objects.equals(partyId, that.partyId)
 			&& Objects.equals(subject, that.subject)
 			&& Objects.equals(body, that.body)
 			&& Objects.equals(category, that.category)
@@ -349,7 +331,7 @@ public class NoteEntity {
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, municipalityId, namespace, role, partyId, subject, body, category, participants, createdBy, modifiedBy, created, modified, version);
+		return Objects.hash(id, municipalityId, namespace, role, subject, body, category, participants, createdBy, modifiedBy, created, modified, version);
 	}
 
 	@Override
@@ -360,7 +342,6 @@ public class NoteEntity {
 			", municipalityId='" + municipalityId + '\'' +
 			", namespace='" + namespace + '\'' +
 			", role='" + role + '\'' +
-			", partyId='" + partyId + '\'' +
 			", subject='" + subject + '\'' +
 			", body='" + body + '\'' +
 			", category='" + category + '\'' +
