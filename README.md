@@ -954,7 +954,7 @@ A namespace with a process consumer **must list `ERRAND` and `DECISION` among it
 with `400`. Without `ERRAND` an errand given its process label after it was created never starts its process, and
 without `DECISION` a process waiting for its decision is never told that it has been made. The commands `PROCESS` and
 `SIGNAL` may never be listed: they always reach the process, and listing them would suggest otherwise. Nor may `NOTE`
-and `SYSTEM`: notes are kept by the notes service and system events are about labels, so no event of theirs ever
+and `SYSTEM`: events about notes are never published and system events are about labels, so no event of theirs ever
 reaches a process. A config stored
 before these rules is not checked until it is written again.
 

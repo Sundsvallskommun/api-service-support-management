@@ -1,0 +1,12 @@
+{
+	"role": "FIRST_LINE_SUPPORT",
+	"subject": "Samtal",
+	"body": "Sökanden berättade i förtroende om sin sjukdom.",
+	"participants": [
+		{
+			"name": "Robin Nyberg",
+			"externalIdType": "EMPLOYEE_ID",
+			"externalId": "rob07nyb"
+		}
+	]
+}

@@ -1,0 +1,23 @@
+{
+	"id": "a7000000-0000-0000-0000-000000000001",
+	"role": "FIRST_LINE_SUPPORT",
+	"partyId": "81471222-5798-11e9-ae24-57fa13b361e1",
+	"subject": "Samtal med sökanden",
+	"body": "Sökanden ringde och frågade när beslutet kommer.",
+	"category": "PHONE_CALL",
+	"participants": [
+		{
+			"name": "Kim Andersson",
+			"organizationName": "Miljökontoret",
+			"externalIdType": "EMPLOYEE_ID",
+			"externalId": "kim01and",
+			"role": "Inspektör"
+		},
+		{
+			"name": "Lo Svensson"
+		}
+	],
+	"createdBy": "joe01doe",
+	"created": "2026-01-01T10:00:00+01:00",
+	"version": 0
+}

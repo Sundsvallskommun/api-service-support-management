@@ -89,3 +89,10 @@ VALUES ('de000000-0000-0000-0000-000000000001', 'ad000000-0000-0000-0000-0000000
 INSERT INTO decision_json_parameter(id, decision_id, parameter_key, schema_id, value, version)
 VALUES ('df100000-0000-0000-0000-000000000001', 'de000000-0000-0000-0000-000000000004', 'legalForce',
         'test-schema-1.0', '{"date":"2026-02-01"}', 0);
+
+-- A note with a participant on the ended errand, which goes with it when the errand is deleted for good
+INSERT INTO note(id, errand_id, municipality_id, namespace, role, subject, body, created, created_by, version)
+VALUES ('a8000000-0000-0000-0000-000000000001', 'aa000000-0000-0000-0000-0000000000a5', '2281', 'PROCESS-NAMESPACE', 'CASEWORKER', 'Samtal', 'Ett samtal.', '2026-01-03 10:00:00.000', 'joe01doe', 0);
+
+INSERT INTO note_participant(note_id, participant_order, name)
+VALUES ('a8000000-0000-0000-0000-000000000001', 0, 'Kim Andersson');
