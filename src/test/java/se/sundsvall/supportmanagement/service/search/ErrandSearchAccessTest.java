@@ -88,10 +88,6 @@ class ErrandSearchAccessTest {
 		return new NamespaceGrant(true, withResources(labels, resources), null, withResources(reporter, resources));
 	}
 
-	private static NamespaceGrant grant(final LabelRoute labels, final LabelRoute limited, final ReporterRoute reporter, final Set<ProtectedResource> resources) {
-		return new NamespaceGrant(true, withResources(labels, resources), withResources(limited, resources), withResources(reporter, resources));
-	}
-
 	/** The grant as the routes were built, each with resources of its own. */
 	private static NamespaceGrant grantOf(final LabelRoute labels, final LabelRoute limited, final ReporterRoute reporter) {
 		return new NamespaceGrant(true, labels, limited, reporter);

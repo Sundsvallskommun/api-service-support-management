@@ -33,7 +33,7 @@ public class ValidJsonParametersConstraintValidator extends AbstractTagConstrain
 		var hasErrors = false;
 
 		final var duplicateKeys = value.stream()
-			.collect(toMap(JsonParameter::getKey, param -> 1, Integer::sum))
+			.collect(toMap(JsonParameter::getKey, _ -> 1, Integer::sum))
 			.entrySet().stream()
 			.filter(keyCount -> keyCount.getValue() > 1)
 			.map(Entry::getKey)

@@ -26,7 +26,9 @@ class IndexedAtBinderTest {
 
 	@Test
 	void writesTheMomentOfWritingWhateverTheErrand() {
-		new IndexedAtBinder.Bridge(fieldMock, Clock.fixed(NOW, ZoneOffset.UTC)).write(documentMock, ErrandEntity.create(), null);
+		try (final var bridge = new IndexedAtBinder.Bridge(fieldMock, Clock.fixed(NOW, ZoneOffset.UTC))) {
+			bridge.write(documentMock, ErrandEntity.create(), null);
+		}
 
 		verify(documentMock).addValue(fieldMock, NOW);
 	}

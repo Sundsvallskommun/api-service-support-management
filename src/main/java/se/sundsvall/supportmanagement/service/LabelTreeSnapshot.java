@@ -57,8 +57,8 @@ public final class LabelTreeSnapshot {
 			final var path = label.getResourcePath();
 			snapshot.idByPath.put(path, label.getId());
 			snapshot.childrenByPath.putIfAbsent(path, new HashSet<>());
-			snapshot.childrenByPath.computeIfAbsent(parentOf(path), k -> new HashSet<>()).add(label.getResourceName());
-			snapshot.realIdsByPath.computeIfAbsent(path, k -> new HashSet<>()).add(label.getId());
+			snapshot.childrenByPath.computeIfAbsent(parentOf(path), _ -> new HashSet<>()).add(label.getResourceName());
+			snapshot.realIdsByPath.computeIfAbsent(path, _ -> new HashSet<>()).add(label.getId());
 		});
 		return snapshot;
 	}
@@ -143,7 +143,7 @@ public final class LabelTreeSnapshot {
 	void recordAdd(final String path, final String id) {
 		idByPath.put(path, id);
 		childrenByPath.putIfAbsent(path, new HashSet<>());
-		childrenByPath.computeIfAbsent(parentOf(path), k -> new HashSet<>()).add(lastSegmentOf(path));
+		childrenByPath.computeIfAbsent(parentOf(path), _ -> new HashSet<>()).add(lastSegmentOf(path));
 	}
 
 	void recordDelete(final String path) {
@@ -184,7 +184,7 @@ public final class LabelTreeSnapshot {
 			}
 		});
 
-		childrenByPath.computeIfAbsent(parentOf(newPath), k -> new HashSet<>()).add(lastSegmentOf(newPath));
+		childrenByPath.computeIfAbsent(parentOf(newPath), _ -> new HashSet<>()).add(lastSegmentOf(newPath));
 	}
 
 	/**
@@ -193,7 +193,7 @@ public final class LabelTreeSnapshot {
 	 * to find them there.
 	 */
 	void recordMerge(final String targetPath, final List<String> sourcePaths) {
-		final var targetRealIds = realIdsByPath.computeIfAbsent(targetPath, k -> new HashSet<>());
+		final var targetRealIds = realIdsByPath.computeIfAbsent(targetPath, _ -> new HashSet<>());
 		sourcePaths.forEach(sourcePath -> {
 			targetRealIds.addAll(realIdsByPath.getOrDefault(sourcePath, Set.of()));
 			recordDelete(sourcePath);

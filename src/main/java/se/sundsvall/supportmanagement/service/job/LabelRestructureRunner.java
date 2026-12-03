@@ -1,5 +1,6 @@
 package se.sundsvall.supportmanagement.service.job;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -417,6 +418,10 @@ public class LabelRestructureRunner extends JobRunner<LabelRestructureRun> {
 	 * that does not read as an error.
 	 */
 	private static final class StoppedException extends RuntimeException {
+
+		@Serial
+		private static final long serialVersionUID = 1L;
+
 		StoppedException() {
 			super(STOPPED_REASON);
 		}
@@ -428,6 +433,10 @@ public class LabelRestructureRunner extends JobRunner<LabelRestructureRun> {
 	 * {@code total} are in scope, rather than reconstructed later from the bare cause.
 	 */
 	private static final class LabelRestructureAbortedException extends RuntimeException {
+
+		@Serial
+		private static final long serialVersionUID = 1L;
+
 		LabelRestructureAbortedException(final String message, final Throwable cause) {
 			super(message, cause);
 		}

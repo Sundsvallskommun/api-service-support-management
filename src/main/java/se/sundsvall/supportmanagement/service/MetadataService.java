@@ -140,7 +140,6 @@ public class MetadataService {
 	private static final String MEASURE_TYPE_WITHOUT_GROUP = "A measure type must belong to at least one group";
 	private static final String ITEM_ALREADY_EXISTS_IN_NAMESPACE_FOR_MUNICIPALITY_ID = "%s '%s' already exists in namespace '%s' for municipalityId '%s'";
 	private static final String ITEM_NOT_PRESENT_IN_NAMESPACE_FOR_MUNICIPALITY_ID = "%s '%s' is not present in namespace '%s' for municipalityId '%s'";
-	private static final String LABEL = "Label";
 	private static final String HAS_LABEL = "hasLabel";
 	private static final String ACTIVE_JOB_IN_NAMESPACE = "A job is already running for namespace '%s' in municipality with id '%s'";
 	private static final String TOO_MANY_AFFECTED_ERRANDS = "Restructure affects %d errand(s), exceeding the maximum of %d allowed in one restructure";

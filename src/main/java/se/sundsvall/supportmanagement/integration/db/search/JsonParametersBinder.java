@@ -68,14 +68,16 @@ public class JsonParametersBinder implements PropertyBinder {
 			.multiValued()
 			.toReference();
 
-		context.bridge(Collection.class, new Bridge(jsonField, textField));
+		@SuppressWarnings("unchecked")
+		final var collectionType = (Class<Collection<?>>) (Class<?>) Collection.class;
+		context.bridge(collectionType, new Bridge(jsonField, textField));
 	}
 
 	/**
 	 * Writes the parameters as one JSON object keyed by parameter key, and never fails: a parameter that is not JSON is
 	 * logged and left out, so that a bad value can not keep the errand out of the index.
 	 */
-	static final class Bridge implements PropertyBridge<Collection> {
+	static final class Bridge implements PropertyBridge<Collection<?>> {
 
 		private static final Logger LOG = LoggerFactory.getLogger(JsonParametersBinder.class);
 
@@ -88,7 +90,7 @@ public class JsonParametersBinder implements PropertyBinder {
 		}
 
 		@Override
-		public void write(final DocumentElement target, final Collection bridgedElement, final PropertyBridgeWriteContext context) {
+		public void write(final DocumentElement target, final Collection<?> bridgedElement, final PropertyBridgeWriteContext context) {
 			if (bridgedElement == null || bridgedElement.isEmpty()) {
 				return;
 			}

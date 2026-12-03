@@ -37,11 +37,11 @@ class JsonParametersBinderTest {
 
 	@Test
 	void writesParametersAsOneJsonObjectAndEveryScalarAsText() {
-		final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock);
-
-		bridge.write(documentMock, List.of(
-			new Parameter("vehicle", "{\"regNo\":\"ABC123\",\"owner\":{\"name\":\"Anna\"},\"tags\":[\"diesel\",42,true,null]}"),
-			new Parameter("note", "\"just a string\"")), null);
+		try (final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock)) {
+			bridge.write(documentMock, List.of(
+				new Parameter("vehicle", "{\"regNo\":\"ABC123\",\"owner\":{\"name\":\"Anna\"},\"tags\":[\"diesel\",42,true,null]}"),
+				new Parameter("note", "\"just a string\"")), null);
+		}
 
 		final var json = ArgumentCaptor.forClass(JsonElement.class);
 		verify(documentMock).addValue(eq(jsonFieldMock), json.capture());
@@ -60,13 +60,13 @@ class JsonParametersBinderTest {
 
 	@Test
 	void leavesOutWhatIsNotJsonOrHasNoKey() {
-		final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock);
-
-		bridge.write(documentMock, List.of(
-			new Parameter("broken", "{not json"),
-			new Parameter(null, "{\"a\":1}"),
-			new Parameter("empty", null),
-			new Parameter("fine", "{\"a\":1}")), null);
+		try (final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock)) {
+			bridge.write(documentMock, List.of(
+				new Parameter("broken", "{not json"),
+				new Parameter(null, "{\"a\":1}"),
+				new Parameter("empty", null),
+				new Parameter("fine", "{\"a\":1}")), null);
+		}
 
 		final var json = ArgumentCaptor.forClass(JsonElement.class);
 		verify(documentMock).addValue(eq(jsonFieldMock), json.capture());
@@ -76,11 +76,11 @@ class JsonParametersBinderTest {
 
 	@Test
 	void writesNothingWithoutParameters() {
-		final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock);
-
-		bridge.write(documentMock, null, null);
-		bridge.write(documentMock, List.of(), null);
-		bridge.write(documentMock, List.of(new Parameter("broken", "{not json")), null);
+		try (final var bridge = new JsonParametersBinder.Bridge(jsonFieldMock, textFieldMock)) {
+			bridge.write(documentMock, null, null);
+			bridge.write(documentMock, List.of(), null);
+			bridge.write(documentMock, List.of(new Parameter("broken", "{not json")), null);
+		}
 
 		verify(documentMock, never()).addValue(eq(jsonFieldMock), any(JsonElement.class));
 		verifyNoInteractions(jsonFieldMock, textFieldMock);
