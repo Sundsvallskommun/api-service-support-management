@@ -1,0 +1,22 @@
+{
+	"_meta": {
+		"page": 1,
+		"limit": 100,
+		"count": 1,
+		"totalRecords": 1,
+		"totalPages": 1
+	},
+	"notes": [
+		{
+			"id": "a7000000-0000-0000-0000-000000000004",
+			"role": "FIRST_LINE_SUPPORT",
+			"subject": "Samtal",
+			"body": "Ärendet gäller ett annat ärende.",
+			"category": "GENERAL",
+			"participants": [],
+			"createdBy": "joe01doe",
+			"created": "2026-01-01T10:00:00+01:00",
+			"version": 0
+		}
+	]
+}

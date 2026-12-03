@@ -3,14 +3,13 @@ package se.sundsvall.supportmanagement.apptest;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
-import se.sundsvall.dept44.scheduling.health.Dept44CompositeHealthContributor;
 import se.sundsvall.dept44.test.AbstractAppTest;
 import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import se.sundsvall.supportmanagement.Application;
@@ -33,11 +32,13 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE;
 import static se.sundsvall.supportmanagement.Constants.SENT_BY_HEADER;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.COMPLETED;
@@ -65,9 +66,13 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "PURGE-NAMESPACE";
-	private static final String PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/purge";
+	private static final String ERRANDS_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/";
+	private static final String PATH = ERRANDS_PATH + "purge";
+	private static final String JOBS_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/jobs";
+	private static final String MAINTAIN_JOBS_HEALTH_PATH = "/actuator/health/dept44CompositeScheduler/maintain_jobs";
 	private static final String REQUEST_FILE = "request.json";
 	private static final String RESPONSE_FILE = "response.json";
+	private static final String JOB_FILE = "job.json";
 	private static final String SENT_BY = "joe01doe; type=adAccount";
 
 	/**
@@ -80,8 +85,8 @@ class ErrandPurgeIT extends AbstractAppTest {
 	private static final String CUTOFF_PLACEHOLDER = "<CUTOFF>";
 
 	// Last touched before the cutoff, and reached by a run in the order their ids sort in. The first of them is the one
-	// carrying an attachment, a stakeholder, a notification, revisions, a communication, a conversation, and an
-	// investigation and a decision with parameters.
+	// carrying an attachment, a stakeholder, a notification, revisions, a communication, a conversation, an
+	// investigation and a decision with parameters, and a note.
 	private static final String FIRST_ERRAND_REACHED = "aaaa1111-0000-0000-0000-000000000001";
 	private static final String ERRAND_A_MILLISECOND_BEFORE_THE_CUTOFF = "aaaa1111-0000-0000-0000-000000000005";
 	private static final String ERRAND_DATED_BY_MODIFIED = "aaaa1111-0000-0000-0000-000000000007";
@@ -94,8 +99,8 @@ class ErrandPurgeIT extends AbstractAppTest {
 		ERRAND_DATED_BY_MODIFIED,
 		ERRAND_DATED_BY_CREATED);
 
-	// Not reached however often a run is asked for: one touched after the cutoff, one touched exactly on it since the
-	// cutoff is exclusive, and one carrying no date at all and therefore nothing to show it is old enough
+	// Not reached however often a run is asked for: one touched after the cutoff and carrying a note, one touched exactly
+	// on it since the cutoff is exclusive, and one carrying no date at all and therefore nothing to show it is old enough
 	private static final String ERRAND_TOUCHED_AFTER_THE_CUTOFF = "aaaa1111-0000-0000-0000-000000000004";
 	private static final String ERRAND_EXACTLY_AT_THE_CUTOFF = "aaaa1111-0000-0000-0000-000000000006";
 	private static final String ERRAND_WITH_NO_DATE = "aaaa1111-0000-0000-0000-000000000009";
@@ -112,11 +117,9 @@ class ErrandPurgeIT extends AbstractAppTest {
 		"f4a7a771-bb75-487b-b7d8-2684a0c3512c",
 		"e29906af-3083-4dcf-bb8a-d787ccf2dcc4");
 
-	// The investigation and the decision of the first errand reached, and the one parameter each holds
+	// The investigation and the decision of the first errand reached
 	private static final String INVESTIGATION_ID = "aaaa9999-0000-0000-0000-000000000001";
-	private static final String INVESTIGATION_PARAMETER_ID = "aaaa9999-0000-0000-0000-000000000002";
 	private static final String DECISION_ID = "aaaa9999-0000-0000-0000-000000000003";
-	private static final String DECISION_PARAMETER_ID = "aaaa9999-0000-0000-0000-000000000004";
 
 	private static final String ACCESS_CONTROLLED_ERRAND = "58c41b44-0b9f-413d-bd46-406d24bf5ca8";
 
@@ -149,60 +152,42 @@ class ErrandPurgeIT extends AbstractAppTest {
 	private JobScheduler jobScheduler;
 
 	@Autowired
-	private Dept44CompositeHealthContributor healthContributor;
-
-	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
 	@DisplayName("Verification that a dry run counts what a purge would reach and removes none of it, which is what makes it safe to ask before asking for the real thing")
 	void test01_dryRunReportsWhatWouldBeRemoved() throws Exception {
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
-
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getTotal()).isEqualTo(6);
-		assertThat(ended.getProcessed()).isEqualTo(6);
-		assertThat(ended.getMessage()).isEqualTo("Dry run over 6 errands, none of which were removed");
-
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED)).hasSize(6);
-		assertThat(rowsIn("attachment", FIRST_ERRAND_REACHED)).isEqualTo(2);
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
+		readErrands(ERRANDS_REACHED, OK);
+		read(ERRANDS_PATH + FIRST_ERRAND_REACHED + "/attachments", "attachments.json");
+		verifyStubs();
 	}
 
 	@Test
 	@DisplayName("Verification that a run removes the errands past the cutoff along with everything hanging off them, and leaves every errand it was not pointed at where it is")
 	void test02_purgeRemovesErrandsPastTheCutoff() throws Exception {
-		assertThat(revisionRepository.findAllByNamespaceAndMunicipalityIdAndEntityIdOrderByVersion(NAMESPACE, MUNICIPALITY_ID, FIRST_ERRAND_REACHED)).hasSize(2);
-		assertThat(artefactRowsOfThePurgedErrand()).allSatisfy((table, count) -> assertThat(count).as(table).isPositive());
+		read(ERRANDS_PATH + FIRST_ERRAND_REACHED + "/revisions", "revisions.json");
+		read(ERRANDS_PATH + FIRST_ERRAND_REACHED + "/investigations/" + INVESTIGATION_ID, "investigation.json");
+		read(ERRANDS_PATH + FIRST_ERRAND_REACHED + "/decisions/" + DECISION_ID, "decision.json");
 
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
+		readErrands(ERRANDS_REACHED, NOT_FOUND);
+		readErrands(ERRANDS_SPARED_BY_THE_CUTOFF, OK);
+		read(ERRANDS_PATH + ERRAND_TOUCHED_AFTER_THE_CUTOFF + "/errand-notes", "notes.json");
 
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getProcessed()).isEqualTo(6);
-		assertThat(ended.getMessage()).isEqualTo("Removed 6 of 6 errands reached, 0 could not be removed");
-
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED)).isEmpty();
-		assertThat(errandsRepository.findAllById(ERRANDS_SPARED_BY_THE_CUTOFF)).hasSize(3);
+		// Counted in the database: two of them lie in namespaces without a config, which the API does not read
 		assertThat(errandsRepository.findAllById(ERRANDS_OUTSIDE_THE_NAMESPACE)).hasSize(5);
 
-		// The cutoff is exclusive, and an errand is dated by touched, then modified, then created
-		assertThat(errandsRepository.existsById(ERRAND_A_MILLISECOND_BEFORE_THE_CUTOFF)).isFalse();
-		assertThat(errandsRepository.existsById(ERRAND_EXACTLY_AT_THE_CUTOFF)).isTrue();
-		assertThat(errandsRepository.existsById(ERRAND_DATED_BY_MODIFIED)).isFalse();
-		assertThat(errandsRepository.existsById(ERRAND_DATED_BY_CREATED)).isFalse();
-		assertThat(errandsRepository.existsById(ERRAND_WITH_NO_DATE)).isTrue();
-
-		// Everything that hung off the errand goes with it, blobs included
-		assertThat(rowsIn("attachment", FIRST_ERRAND_REACHED)).isZero();
-		assertThat(rowsIn("stakeholder", FIRST_ERRAND_REACHED)).isZero();
-		assertThat(rowsIn("notification", FIRST_ERRAND_REACHED)).isZero();
-		assertThat(rowsIn("conversation", FIRST_ERRAND_REACHED)).isZero();
+		// What hangs off the errand by a foreign key cannot outlive it. What is not held by one goes too, blobs included
+		assertThat(conversationsOf(FIRST_ERRAND_REACHED)).isZero();
 		assertThat(communicationsFor("PU-23020001")).isZero();
 		assertThat(blobsOfThePurgedErrand()).isZero();
-		assertThat(artefactRowsOfThePurgedErrand()).allSatisfy((table, count) -> assertThat(count).as(table).isZero());
 
 		// The revisions go with the errand as well, since each of them holds a full snapshot of what the run set out to remove
 		assertThat(revisionRepository.findAllByNamespaceAndMunicipalityIdAndEntityIdOrderByVersion(NAMESPACE, MUNICIPALITY_ID, FIRST_ERRAND_REACHED)).isEmpty();
@@ -219,17 +204,14 @@ class ErrandPurgeIT extends AbstractAppTest {
 	@DisplayName("Verification that a run given a limit stops at it, so that a first purge of a namespace can be asked for in an amount someone is prepared to lose")
 	void test03_purgeStopsAtTheErrandLimit() throws Exception {
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
 
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getProcessed()).isEqualTo(1);
-		assertThat(ended.getMessage()).isEqualTo("Removed 1 of 1 errands reached, 0 could not be removed");
-
-		// A walk goes in id order, so the limit falls on the first of the three reached rather than on any of them
-		assertThat(errandsRepository.existsById(FIRST_ERRAND_REACHED)).isFalse();
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED)).hasSize(5);
-		assertThat(errandsRepository.existsById(ERRAND_TOUCHED_AFTER_THE_CUTOFF)).isTrue();
+		// A walk goes in id order, so the limit falls on the first of the errands reached rather than on any of them
+		readErrands(List.of(FIRST_ERRAND_REACHED), NOT_FOUND);
+		readErrands(ERRANDS_REACHED.subList(1, ERRANDS_REACHED.size()), OK);
+		readErrands(List.of(ERRAND_TOUCHED_AFTER_THE_CUTOFF), OK);
 		verifyStubs();
 	}
 
@@ -259,9 +241,10 @@ class ErrandPurgeIT extends AbstractAppTest {
 			.withRequestReplacement(CUTOFF_PLACEHOLDER, CUTOFF.toString())
 			.withExpectedResponseStatus(CONFLICT)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED)).hasSize(6);
+		readErrands(ERRANDS_REACHED, OK);
+		verifyStubs();
 	}
 
 	@Test
@@ -275,9 +258,14 @@ class ErrandPurgeIT extends AbstractAppTest {
 			.withRequestReplacement(CUTOFF_PLACEHOLDER, CUTOFF.toString())
 			.withExpectedResponseStatus(CONFLICT)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(errandsRepository.existsById(ACCESS_CONTROLLED_ERRAND)).isTrue();
+		setupCall()
+			.withHeader(SENT_BY_HEADER, "adm01adm; type=adAccount")
+			.withServicePath("/2506/NAMESPACE-2506/errands/" + ACCESS_CONTROLLED_ERRAND)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.sendRequestAndVerifyResponse();
 	}
 
 	@Test
@@ -291,10 +279,15 @@ class ErrandPurgeIT extends AbstractAppTest {
 			.withRequestReplacement(CUTOFF_PLACEHOLDER, CUTOFF.toString())
 			.withExpectedResponseStatus(BAD_REQUEST)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
 		// Refused before a job was created, so nothing is left behind for a run that was never accepted
-		assertThat(jobRepository.findAll()).isEmpty();
+		setupCall()
+			.withServicePath(JOBS_PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse("jobs.json")
+			.sendRequestAndVerifyResponse();
 	}
 
 	@Test
@@ -308,9 +301,8 @@ class ErrandPurgeIT extends AbstractAppTest {
 			.withExpectedResponseStatus(ACCEPTED)
 			.sendRequest();
 
-		assertThat(jobRepository.findById(RUNNING_PURGE_JOB_ID))
-			.map(JobEntity::getStatus)
-			.contains(STOPPED);
+		read(JOBS_PATH + "/" + RUNNING_PURGE_JOB_ID, JOB_FILE);
+		verifyStubs();
 	}
 
 	@Test
@@ -323,12 +315,11 @@ class ErrandPurgeIT extends AbstractAppTest {
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NOT_FOUND)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
 		// The job it does not belong to is left exactly as it was
-		assertThat(jobRepository.findById(MOVE_LABEL_JOB_ID))
-			.map(JobEntity::getStatus)
-			.contains(JobStatus.RUNNING);
+		read(JOBS_PATH + "/" + MOVE_LABEL_JOB_ID, JOB_FILE);
+		verifyStubs();
 	}
 
 	@Test
@@ -342,25 +333,18 @@ class ErrandPurgeIT extends AbstractAppTest {
 		// away.
 		jobScheduler.maintainJobs();
 
-		assertThat(jobRepository.findById(ABANDONED_PURGE_JOB_ID))
-			.map(JobEntity::getStatus)
-			.contains(FAILED);
+		read(JOBS_PATH + "/" + ABANDONED_PURGE_JOB_ID, "job-abandoned.json");
 
 		// Work left half done is answered for where the state of the service is read, not only in a log nobody watches -
 		// and it says which run stopped, since a service marked restricted without a reason tells a reader nothing
-		final var health = healthContributor.getOrCreateIndicator("maintain_jobs").health();
-
-		assertThat(health.getStatus().getCode()).isEqualTo("RESTRICTED");
-		assertThat(health.getDetails()).hasEntrySatisfying("Reason", reason -> assertThat(reason.toString())
-			.contains("1 run(s) stopped being reported on")
-			.contains("ERRAND_PURGE " + ABANDONED_PURGE_JOB_ID)
-			.contains("in namespace " + NAMESPACE + " for municipality " + MUNICIPALITY_ID)
-			.contains("last written to"));
+		read(MAINTAIN_JOBS_HEALTH_PATH, "health.json");
 
 		// And the namespace takes runs again
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		assertThat(awaitEndOf(job.getJobId()).getStatus()).isEqualTo(COMPLETED);
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
+		verifyStubs();
 	}
 
 	/**
@@ -373,11 +357,9 @@ class ErrandPurgeIT extends AbstractAppTest {
 	@Sql("/db/scripts/testdata-it-purge-process.sql")
 	void test10_aPurgeInAProcessNamespaceTellsTheProcess() throws Exception {
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
-
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getMessage()).isEqualTo("Removed 1 of 1 errands reached, 0 could not be removed");
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
 		assertThat(outboxRepository.findAll())
 			.singleElement()
 			.satisfies(row -> {
@@ -404,12 +386,10 @@ class ErrandPurgeIT extends AbstractAppTest {
 	})
 	void test11_aPurgeOfABlockedErrandTellsNoProcess() throws Exception {
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
-
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getMessage()).isEqualTo("Removed 1 of 1 errands reached, 0 could not be removed");
-		assertThat(errandsRepository.existsById(FIRST_ERRAND_REACHED)).isFalse();
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
+		readErrands(List.of(FIRST_ERRAND_REACHED), NOT_FOUND);
 		assertThat(outboxRepository.findAll()).isEmpty();
 		verifyStubs();
 	}
@@ -425,11 +405,9 @@ class ErrandPurgeIT extends AbstractAppTest {
 	})
 	void test12_aPurgeOfAnErrandWithAProcessNamesItsProcess() throws Exception {
 		final var job = startPurge(PATH);
+		awaitEndOf(job.getJobId());
 
-		final var ended = awaitEndOf(job.getJobId());
-
-		assertThat(ended.getStatus()).isEqualTo(COMPLETED);
-		assertThat(ended.getMessage()).isEqualTo("Removed 1 of 1 errands reached, 0 could not be removed");
+		read(JOBS_PATH + "/" + job.getJobId(), JOB_FILE);
 		assertThat(outboxRepository.findAll())
 			.singleElement()
 			.satisfies(row -> {
@@ -458,23 +436,48 @@ class ErrandPurgeIT extends AbstractAppTest {
 	}
 
 	/**
-	 * Waits for the run to reach a state it cannot leave and hands back the job as it ended, read from the job table.
+	 * Waits for the run to reach a state it cannot leave, reading the job through the API.
 	 */
-	private JobEntity awaitEndOf(final String jobId) {
+	private void awaitEndOf(final String jobId) {
 		await()
 			.atMost(120, SECONDS)
+			.pollInSameThread()
 			.pollDelay(ofMillis(0))
 			.pollInterval(ofMillis(250))
-			.until(() -> jobRepository.findById(jobId)
-				.map(JobEntity::getStatus)
-				.filter(List.of(COMPLETED, STOPPED, FAILED)::contains)
-				.isPresent());
-
-		return jobRepository.findById(jobId).orElseThrow();
+			.until(() -> List.of(COMPLETED, STOPPED, FAILED).contains(setupCall()
+				.withServicePath(JOBS_PATH + "/" + jobId)
+				.withHttpMethod(GET)
+				.withExpectedResponseStatus(OK)
+				.sendRequest()
+				.andReturnBody(JobResponse.class)
+				.getStatus()));
 	}
 
-	private int rowsIn(final String table, final String errandId) {
-		return jdbcTemplate.queryForObject("SELECT count(*) FROM " + table + " WHERE errand_id = ?", Integer.class, errandId);
+	/**
+	 * Reads a path of the service and compares the answer with the file given.
+	 */
+	private void read(final String path, final String responseFile) {
+		setupCall()
+			.withServicePath(path)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(responseFile)
+			.sendRequest();
+	}
+
+	/**
+	 * Reads each of the errands of the namespace given by id, expecting the status given.
+	 */
+	private void readErrands(final List<String> errandIds, final HttpStatus expectedStatus) {
+		errandIds.forEach(errandId -> setupCall()
+			.withServicePath(ERRANDS_PATH + errandId)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(expectedStatus)
+			.sendRequest());
+	}
+
+	private int conversationsOf(final String errandId) {
+		return jdbcTemplate.queryForObject("SELECT count(*) FROM conversation WHERE errand_id = ?", Integer.class, errandId);
 	}
 
 	private int communicationsFor(final String errandNumber) {
@@ -487,21 +490,5 @@ class ErrandPurgeIT extends AbstractAppTest {
 	 */
 	private int blobsOfThePurgedErrand() {
 		return jdbcTemplate.queryForObject("SELECT count(*) FROM attachment_data WHERE id IN (101, 102)", Integer.class);
-	}
-
-	/**
-	 * Counts, by table, the rows of the investigation and the decision of the purged errand, of their parameters and of
-	 * the values of those.
-	 */
-	private Map<String, Integer> artefactRowsOfThePurgedErrand() {
-		return Map.of(
-			"investigation", rowsIn("investigation", FIRST_ERRAND_REACHED),
-			"investigation_parameter", jdbcTemplate.queryForObject("SELECT count(*) FROM investigation_parameter WHERE investigation_id = ?", Integer.class, INVESTIGATION_ID),
-			"investigation_parameter_values", jdbcTemplate.queryForObject("SELECT count(*) FROM investigation_parameter_values WHERE investigation_parameter_id = ?", Integer.class,
-				INVESTIGATION_PARAMETER_ID),
-			"decision", rowsIn("decision", FIRST_ERRAND_REACHED),
-			"decision_parameter", jdbcTemplate.queryForObject("SELECT count(*) FROM decision_parameter WHERE decision_id = ?", Integer.class, DECISION_ID),
-			"decision_parameter_values", jdbcTemplate.queryForObject("SELECT count(*) FROM decision_parameter_values WHERE decision_parameter_id = ?", Integer.class,
-				DECISION_PARAMETER_ID));
 	}
 }

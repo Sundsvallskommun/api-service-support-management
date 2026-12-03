@@ -1,0 +1,11 @@
+{
+	"created": "${json-unit.any-string}",
+	"jobId": "aaaaaaaa-0000-0000-0000-000000000003",
+	"message": "Job was not reported on for PT30M and is taken to have ended with the instance carrying it out",
+	"modified": "${json-unit.any-string}",
+	"processed": 10,
+	"progress": 10,
+	"status": "FAILED",
+	"total": 100,
+	"type": "ERRAND_PURGE"
+}

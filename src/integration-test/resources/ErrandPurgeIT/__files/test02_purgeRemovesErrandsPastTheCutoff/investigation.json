@@ -1,0 +1,32 @@
+{
+	"attachments": [],
+	"created": "2020-01-01T12:00:00+01:00",
+	"id": "aaaa9999-0000-0000-0000-000000000001",
+	"parameters": [
+		{
+			"key": "checkedSources",
+			"values": [
+				"Skatteverket",
+				"Kronofogden"
+			]
+		}
+	],
+	"sections": [
+		{
+			"assessment": "PENDING",
+			"id": "aaaa9999-0000-0000-0000-000000000005",
+			"parameters": [
+				{
+					"key": "checklist",
+					"values": [
+						"ventilation",
+						"brandskydd"
+					]
+				}
+			],
+			"sectionKey": "premises"
+		}
+	],
+	"status": "ACTIVE",
+	"version": 0
+}
