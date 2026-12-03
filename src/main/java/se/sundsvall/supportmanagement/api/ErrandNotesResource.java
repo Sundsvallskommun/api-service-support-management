@@ -56,7 +56,7 @@ class ErrandNotesResource {
 	}
 
 	@PostMapping(consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
-	@Operation(summary = "Create errand note", description = "Creates a new errand note based on the supplied attributes", responses = {
+	@Operation(summary = "Create errand note", description = "Creates a new errand note based on the supplied attributes. Deprecated, use /{municipalityId}/{namespace}/errands/{errandId}/errand-notes instead", deprecated = true, responses = {
 		@ApiResponse(responseCode = "201", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), description = "Successful operation", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 			Problem.class, ConstraintViolationProblem.class
@@ -77,7 +77,7 @@ class ErrandNotesResource {
 	}
 
 	@GetMapping(path = "/{noteId}", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read errand note", description = "Fetches the errand note that matches the provided errand id and note id", responses = {
+	@Operation(summary = "Read errand note", description = "Fetches the errand note that matches the provided errand id and note id. Deprecated, use /{municipalityId}/{namespace}/errands/{errandId}/errand-notes instead", deprecated = true, responses = {
 		@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 			Problem.class, ConstraintViolationProblem.class
@@ -95,7 +95,7 @@ class ErrandNotesResource {
 	}
 
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Find errand notes", description = "Find the errand notes that matches the provided attributes", responses = {
+	@Operation(summary = "Find errand notes", description = "Find the errand notes that matches the provided attributes. Deprecated, use /{municipalityId}/{namespace}/errands/{errandId}/errand-notes instead", deprecated = true, responses = {
 		@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 			Problem.class, ConstraintViolationProblem.class
@@ -112,14 +112,17 @@ class ErrandNotesResource {
 	}
 
 	@PatchMapping(path = "/{noteId}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Update errand note", description = "Updates the errand note matching provided errand id and note id with the supplied attributes", responses = {
-		@ApiResponse(responseCode = "200", description = "Successful operation", useReturnTypeSchema = true),
-		@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
-			Problem.class, ConstraintViolationProblem.class
-		}))),
-		@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-		@ApiResponse(responseCode = "500", description = "Internal Server error", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
-	})
+	@Operation(summary = "Update errand note",
+		description = "Updates the errand note matching provided errand id and note id with the supplied attributes. Deprecated, use /{municipalityId}/{namespace}/errands/{errandId}/errand-notes instead",
+		deprecated = true,
+		responses = {
+			@ApiResponse(responseCode = "200", description = "Successful operation", useReturnTypeSchema = true),
+			@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
+				Problem.class, ConstraintViolationProblem.class
+			}))),
+			@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "500", description = "Internal Server error", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
+		})
 	ResponseEntity<ErrandNote> updateErrandNote(
 		@Parameter(name = "namespace", description = "Namespace", example = "MY_NAMESPACE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
 		@Parameter(name = "municipalityId", description = "Municipality id", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
@@ -131,7 +134,7 @@ class ErrandNotesResource {
 	}
 
 	@DeleteMapping(path = "/{noteId}", produces = ALL_VALUE)
-	@Operation(summary = "Delete errand note", description = "Deletes the errand note that matches the provided errand id and note id", responses = {
+	@Operation(summary = "Delete errand note", description = "Deletes the errand note that matches the provided errand id and note id. Deprecated, use /{municipalityId}/{namespace}/errands/{errandId}/errand-notes instead", deprecated = true, responses = {
 		@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 			Problem.class, ConstraintViolationProblem.class
