@@ -231,11 +231,6 @@ class NoteMapperTest {
 	}
 
 	@Test
-	void testToNoteFromNull() {
-		assertThat(toNote(null)).isNull();
-	}
-
-	@Test
 	void testToFindNotesResponse() {
 
 		// Arrange

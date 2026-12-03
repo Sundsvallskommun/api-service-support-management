@@ -53,20 +53,18 @@ public final class NoteMapper {
 	}
 
 	public static Note toNote(final NoteEntity entity) {
-		return ofNullable(entity)
-			.map(e -> Note.create()
-				.withId(e.getId())
-				.withRole(e.getRole())
-				.withSubject(e.getSubject())
-				.withBody(e.getBody())
-				.withCategory(e.getCategory())
-				.withParticipants(toNoteParticipants(e.getParticipants()))
-				.withCreatedBy(e.getCreatedBy())
-				.withModifiedBy(e.getModifiedBy())
-				.withCreated(e.getCreated())
-				.withModified(e.getModified())
-				.withVersion(e.getVersion()))
-			.orElse(null);
+		return Note.create()
+			.withId(entity.getId())
+			.withRole(entity.getRole())
+			.withSubject(entity.getSubject())
+			.withBody(entity.getBody())
+			.withCategory(entity.getCategory())
+			.withParticipants(toNoteParticipants(entity.getParticipants()))
+			.withCreatedBy(entity.getCreatedBy())
+			.withModifiedBy(entity.getModifiedBy())
+			.withCreated(entity.getCreated())
+			.withModified(entity.getModified())
+			.withVersion(entity.getVersion());
 	}
 
 	public static FindNotesResponse toFindNotesResponse(final Page<NoteEntity> page) {
