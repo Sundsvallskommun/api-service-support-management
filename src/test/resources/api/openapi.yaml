@@ -5,7 +5,7 @@ info:
   license:
     name: MIT License
     url: https://opensource.org/licenses/MIT
-  version: "18.8"
+  version: "19.0"
 servers:
 - url: http://localhost:35503
   description: Generated server url
@@ -28445,6 +28445,23 @@ components:
           description: Municipality id the errand should be handed over to
           examples:
           - "2281"
+        sourceLabelRoot:
+          type: string
+          description: "Resource path of the label in the source namespace below which\
+            \ the labels of the errand are mapped. Labels of the errand outside it\
+            \ get no mapping. Left out, every label of the errand is mapped, and its\
+            \ resource path is compared both whole and without its top element"
+          examples:
+          - ACCESS
+        targetLabelRoot:
+          type: string
+          description: "Resource path of the label in the target namespace below which\
+            \ the source labels are matched. The paths below the two roots are compared,\
+            \ without the roots themselves. Left out, every label of the target namespace\
+            \ is matched, and its resource path is compared both whole and without\
+            \ its top element"
+          examples:
+          - SUPPORT/ACCESS
       required:
       - targetMunicipalityId
       - targetNamespace
@@ -28595,6 +28612,15 @@ components:
           description: Hierarchical resource path of the label
           examples:
           - /access/keycard
+        displayNameChain:
+          type: array
+          description: "Display names of the label and its ancestors, from the root\
+            \ to the label itself"
+          examples:
+          - - Behörighet
+            - Nyckelkort
+          items:
+            type: string
     LabelMapping:
       type: object
       description: Mapping suggestion for a single namespace-bound label
@@ -28621,11 +28647,20 @@ components:
           - uuid-b
         matchReason:
           $ref: "#/components/schemas/MatchReason"
-          description: "Reason the target was suggested, or null if there is no suggestion"
+          description: "Reason the target was suggested, or null if there was no candidate\
+            \ below the target label root. BEST_EFFORT comes without a suggestedTargetId"
+        matchCandidates:
+          type: array
+          description: "The nearest candidates by edit distance on the resource path\
+            \ below the label roots, at most five, the nearest first. Empty unless\
+            \ matchReason is BEST_EFFORT"
+          items:
+            $ref: "#/components/schemas/LabelCandidate"
     LabelMappingGroup:
       type: object
       description: "Label mapping section: the selectable target labels shared by\
-        \ every mapping, plus one mapping suggestion per source label"
+        \ every mapping, plus one mapping suggestion per leaf among the labels of\
+        \ the source errand below the source label root"
       properties:
         candidates:
           type: array
@@ -28635,8 +28670,10 @@ components:
             $ref: "#/components/schemas/LabelCandidate"
         mappings:
           type: array
-          description: "Mapping suggestions, one entry per source label. Always present,\
-            \ may be empty"
+          description: "Mapping suggestions, one entry per leaf among the labels of\
+            \ the source errand below the source label root. Its ancestors need no\
+            \ mapping of their own, since the target errand is given the ancestors\
+            \ of every label it is set with. Always present, may be empty"
           items:
             $ref: "#/components/schemas/LabelMapping"
       required:
@@ -28666,12 +28703,15 @@ components:
       type: string
       description: "Reason a target was auto-suggested for a namespace-bound field:\
         \ NAME_EXACT (exact match on technical name), DISPLAY_NAME_EXACT (case-insensitive\
-        \ exact match on display name), RESOURCE_PATH_MATCH (match on hierarchical\
-        \ resource path, labels only)"
+        \ exact match on display name), RESOURCE_PATH_MATCH (labels only: exact match\
+        \ on the resource path below the label roots), BEST_EFFORT (labels only: no\
+        \ exact match, nothing is suggested; the nearest candidates by edit distance\
+        \ on the resource path below the label roots, see matchCandidates)"
       enum:
       - NAME_EXACT
       - DISPLAY_NAME_EXACT
       - RESOURCE_PATH_MATCH
+      - BEST_EFFORT
     MetadataOption:
       type: object
       description: A selectable metadata option identified by its technical name and

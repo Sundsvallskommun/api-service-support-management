@@ -1,0 +1,169 @@
+{
+	"directlyCopyable": {
+		"title": "Trasigt nyckelkort och glömt lösenord",
+		"priority": "LOW",
+		"stakeholderCount": 0,
+		"externalTagCount": 0,
+		"attachmentCount": 0
+	},
+	"mappingRequired": {
+		"status": {
+			"source": {
+				"name": "STATUS-1",
+				"displayName": "Status 1"
+			},
+			"candidates": []
+		},
+		"classification": {
+			"source": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"candidates": {}
+		},
+		"labels": {
+			"candidates": [
+				{
+					"id": "aa970000-0000-0000-0000-000000000011",
+					"displayName": "IT",
+					"resourcePath": "IT",
+					"displayNameChain": [
+						"IT"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000019",
+					"displayName": "Hårdvara",
+					"resourcePath": "IT/HARDVARA",
+					"displayNameChain": [
+						"IT",
+						"Hårdvara"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000012",
+					"displayName": "Support",
+					"resourcePath": "IT/SUPPORT",
+					"displayNameChain": [
+						"IT",
+						"Support"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000013",
+					"displayName": "Behörighet",
+					"resourcePath": "IT/SUPPORT/BEHORIGHET",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Behörighet"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000017",
+					"displayName": "Lösenord",
+					"resourcePath": "IT/SUPPORT/BEHORIGHET/LOSENORD",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Behörighet",
+						"Lösenord"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000014",
+					"displayName": "Nyckelkort",
+					"resourcePath": "IT/SUPPORT/BEHORIGHET/NYCKELKORT",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Behörighet",
+						"Nyckelkort"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000015",
+					"displayName": "Borttappad",
+					"resourcePath": "IT/SUPPORT/BEHORIGHET/NYCKELKORT/BORTTAPPAD",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Behörighet",
+						"Nyckelkort",
+						"Borttappad"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000016",
+					"displayName": "Trasigt",
+					"resourcePath": "IT/SUPPORT/BEHORIGHET/NYCKELKORT/TRASIGT",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Behörighet",
+						"Nyckelkort",
+						"Trasigt"
+					]
+				},
+				{
+					"id": "aa970000-0000-0000-0000-000000000018",
+					"displayName": "Faktura",
+					"resourcePath": "IT/SUPPORT/FAKTURA",
+					"displayNameChain": [
+						"IT",
+						"Support",
+						"Faktura"
+					]
+				}
+			],
+			"mappings": [
+				{
+					"sourceId": "aa970000-0000-0000-0000-000000000006",
+					"sourceDisplayName": "Lösenord",
+					"sourceResourcePath": "KC/BEHORIGHET/LOSENORD",
+					"suggestedTargetId": "aa970000-0000-0000-0000-000000000017",
+					"matchReason": "RESOURCE_PATH_MATCH",
+					"matchCandidates": []
+				},
+				{
+					"sourceId": "aa970000-0000-0000-0000-000000000005",
+					"sourceDisplayName": "Trasigt",
+					"sourceResourcePath": "KC/BEHORIGHET/NYCKELKORT/TRASIGT",
+					"suggestedTargetId": "aa970000-0000-0000-0000-000000000016",
+					"matchReason": "RESOURCE_PATH_MATCH",
+					"matchCandidates": []
+				}
+			]
+		},
+		"contactReason": {
+			"candidates": []
+		}
+	},
+	"sourceHandling": {
+		"statusCandidates": [
+			{
+				"name": "STATUS-2",
+				"displayName": "Status 2"
+			},
+			{
+				"name": "STATUS-3",
+				"displayName": "Status 3"
+			},
+			{
+				"name": "STATUS-1",
+				"displayName": "Status 1"
+			}
+		]
+	},
+	"notCopyable": [
+		{
+			"field": "phases",
+			"reason": "Phase history is source-specific"
+		},
+		{
+			"field": "activePhaseId",
+			"reason": "Phase IDs differ per namespace"
+		}
+	],
+	"warnings": []
+}

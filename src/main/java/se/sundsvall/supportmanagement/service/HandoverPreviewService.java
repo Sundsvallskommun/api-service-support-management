@@ -39,7 +39,6 @@ import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMappe
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toClassificationMapping;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toContactReasonMapping;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toDirectlyCopyable;
-import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toLabelCandidates;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toLabelMappingGroup;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toNotCopyable;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toSourceHandling;
@@ -127,6 +126,9 @@ public class HandoverPreviewService {
 			throw Problem.valueOf(BAD_REQUEST, "Target namespace '%s' for municipality '%s' does not exist".formatted(targetNamespace, targetMunicipalityId));
 		}
 
+		verifyLabelRootExists(request.getSourceLabelRoot(), namespace, municipalityId);
+		verifyLabelRootExists(request.getTargetLabelRoot(), targetNamespace, targetMunicipalityId);
+
 		final var errand = errandsRepository.findByIdAndNamespaceAndMunicipalityId(errandId, namespace, municipalityId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERRAND_NOT_FOUND.formatted(errandId, namespace, municipalityId)));
 
@@ -136,17 +138,29 @@ public class HandoverPreviewService {
 
 		return HandoverPreview.create()
 			.withDirectlyCopyable(toDirectlyCopyable(errand))
-			.withMappingRequired(buildMappingRequired(sourceStatuses, targetNamespace, targetMunicipalityId, errand))
+			.withMappingRequired(buildMappingRequired(sourceStatuses, request, errand))
 			.withSourceHandling(toSourceHandling(sourceStatuses))
 			.withNotCopyable(toNotCopyable())
 			.withWarnings(buildWarnings(errand, targetNamespace, targetMunicipalityId));
 	}
 
-	private MappingRequired buildMappingRequired(final List<StatusEntity> sourceStatuses, final String targetNamespace, final String targetMunicipalityId, final ErrandEntity errand) {
+	/**
+	 * A label root given in the request must be the resource path of a label in its namespace.
+	 */
+	private void verifyLabelRootExists(final String labelRoot, final String namespace, final String municipalityId) {
+		if (StringUtils.isNotBlank(labelRoot) && metadataLabelRepository.findByNamespaceAndMunicipalityIdAndResourcePath(namespace, municipalityId, labelRoot).isEmpty()) {
+			throw Problem.valueOf(BAD_REQUEST, "Label root '%s' does not exist in namespace '%s' for municipality '%s'".formatted(labelRoot, namespace, municipalityId));
+		}
+	}
+
+	private MappingRequired buildMappingRequired(final List<StatusEntity> sourceStatuses, final HandoverPreviewRequest request, final ErrandEntity errand) {
+		final var targetNamespace = request.getTargetNamespace();
+		final var targetMunicipalityId = request.getTargetMunicipalityId();
+
 		// Candidate lists are the selectable options configured in the target namespace
 		final var statusCandidates = toStatusCandidates(statusRepository.findAllByNamespaceAndMunicipalityId(targetNamespace, targetMunicipalityId, SORT_BY_SORT_ORDER));
 		final var classificationCandidates = toClassificationCandidates(categoryRepository.findAllByNamespaceAndMunicipalityId(targetNamespace, targetMunicipalityId, SORT_BY_SORT_ORDER));
-		final var labelCandidates = toLabelCandidates(metadataLabelRepository.findByNamespaceAndMunicipalityId(targetNamespace, targetMunicipalityId));
+		final var targetLabels = metadataLabelRepository.findByNamespaceAndMunicipalityId(targetNamespace, targetMunicipalityId);
 		final var targetContactReasons = contactReasonRepository.findAllByNamespaceAndMunicipalityId(targetNamespace, targetMunicipalityId, SORT_BY_SORT_ORDER);
 
 		final var sourceStatusDisplayName = resolveSourceStatusDisplayName(sourceStatuses, errand.getStatus());
@@ -154,7 +168,7 @@ public class HandoverPreviewService {
 		return MappingRequired.create()
 			.withStatus(toStatusMapping(errand, sourceStatusDisplayName, statusCandidates))
 			.withClassification(toClassificationMapping(errand, classificationCandidates))
-			.withLabels(toLabelMappingGroup(errand, labelCandidates))
+			.withLabels(toLabelMappingGroup(errand, targetLabels, request.getSourceLabelRoot(), request.getTargetLabelRoot()))
 			.withContactReason(toContactReasonMapping(errand, targetContactReasons));
 	}
 
