@@ -30,11 +30,15 @@ class HandoverPreviewRequestTest {
 
 		final var bean = HandoverPreviewRequest.create()
 			.withTargetNamespace(targetNamespace)
-			.withTargetMunicipalityId(targetMunicipalityId);
+			.withTargetMunicipalityId(targetMunicipalityId)
+			.withSourceLabelRoot("ACCESS")
+			.withTargetLabelRoot("SUPPORT/ACCESS");
 
 		assertThat(bean).isNotNull().hasNoNullFieldsOrProperties();
 		assertThat(bean.getTargetNamespace()).isEqualTo(targetNamespace);
 		assertThat(bean.getTargetMunicipalityId()).isEqualTo(targetMunicipalityId);
+		assertThat(bean.getSourceLabelRoot()).isEqualTo("ACCESS");
+		assertThat(bean.getTargetLabelRoot()).isEqualTo("SUPPORT/ACCESS");
 	}
 
 	@Test

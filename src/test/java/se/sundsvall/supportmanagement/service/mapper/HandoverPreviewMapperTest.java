@@ -6,6 +6,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import se.sundsvall.supportmanagement.api.model.errand.Priority;
 import se.sundsvall.supportmanagement.api.model.handover.LabelCandidate;
 import se.sundsvall.supportmanagement.api.model.handover.LabelMapping;
+import se.sundsvall.supportmanagement.api.model.handover.LabelMappingGroup;
 import se.sundsvall.supportmanagement.api.model.handover.MatchReason;
 import se.sundsvall.supportmanagement.api.model.handover.MetadataOption;
 import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
@@ -21,6 +22,7 @@ import se.sundsvall.supportmanagement.integration.db.model.TypeEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toClassificationCandidates;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toClassificationMapping;
 import static se.sundsvall.supportmanagement.service.mapper.HandoverPreviewMapper.toContactReasonMapping;
@@ -154,12 +156,14 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
-	void toLabelCandidatesMapsIdDisplayNameAndResourcePath() {
+	void toLabelCandidatesMapsIdDisplayNameResourcePathAndDisplayNameChain() {
 		final var candidates = toLabelCandidates(List.of(
-			MetadataLabelEntity.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard")));
+			label("uuid-a", "CLASS", "Behörighet", "ACCESS"),
+			label("uuid-b", "CATEGORY", "Nyckelkort", "ACCESS/KEYCARD")));
 
 		assertThat(candidates).containsExactly(
-			LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
+			LabelCandidate.create().withId("uuid-a").withDisplayName("Behörighet").withResourcePath("ACCESS").withDisplayNameChain(List.of("Behörighet")),
+			LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("ACCESS/KEYCARD").withDisplayNameChain(List.of("Behörighet", "Nyckelkort")));
 	}
 
 	@Test
@@ -304,210 +308,157 @@ class HandoverPreviewMapperTest {
 	}
 
 	@Test
-	void toLabelMappingGroupBuildsOneEntryPerSourceLabelWithSharedCandidates() {
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
-		final var errand = ErrandEntity.create().withLabels(List.of(
-			ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a")));
+	void toLabelMappingGroupMatchesTheLeavesBelowTheSourceRootOnThePathsBelowTheRoots() {
+		final var sourceLabels = List.of(
+			label("s-access", "CLASS", "Behörighet", "ACCESS"),
+			label("s-keycard", "TYPE", "Nyckelkort", "ACCESS/KEYCARD"),
+			label("s-other", "PURPOSE", "Annat syfte", "OTHER"));
+		final var targetLabels = List.of(
+			label("t-support", "CLASS", "Support", "SUPPORT"),
+			label("t-access", "CATEGORY", "Behörighet", "SUPPORT/ACCESS"),
+			label("t-keycard", "TYPE", "Nyckelkort", "SUPPORT/ACCESS/KEYCARD"),
+			label("t-badge", "TYPE", "Bricka", "SUPPORT/ACCESS/BADGE"),
+			label("t-outside", "TYPE", "Nyckelkort", "OTHER/KEYCARD"));
 
-		final var group = toLabelMappingGroup(errand, candidates);
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, "ACCESS", "support/access");
 
-		assertThat(group.getCandidates()).isEqualTo(candidates);
-		assertThat(group.getMappings()).hasSize(1);
-		assertThat(group.getMappings().getFirst().getSourceId()).isEqualTo("uuid-a");
-		// The lazy metadataLabel association is only populated by Hibernate on load, so it is null for a hand-built entity
-		assertThat(group.getMappings().getFirst().getSourceDisplayName()).isNull();
-		assertThat(group.getMappings().getFirst().getSourceResourcePath()).isNull();
+		// The pool holds every target label, those outside the target root included
+		assertThat(group.getCandidates()).extracting(LabelCandidate::getId)
+			.containsExactly("t-outside", "t-support", "t-access", "t-badge", "t-keycard");
+		assertThat(group.getCandidates()).filteredOn(candidate -> "t-keycard".equals(candidate.getId()))
+			.extracting(LabelCandidate::getDisplayNameChain)
+			.containsExactly(List.of("Support", "Behörighet", "Nyckelkort"));
+
+		// Only the leaf below the source root is mapped: not the root itself, nor the label outside it
+		assertThat(group.getMappings())
+			.extracting(LabelMapping::getSourceId, LabelMapping::getSourceDisplayName, LabelMapping::getSourceResourcePath, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
+			.containsExactly(tuple("s-keycard", "Nyckelkort", "ACCESS/KEYCARD", "t-keycard", MatchReason.RESOURCE_PATH_MATCH));
+		assertThat(group.getMappings().getFirst().getMatchCandidates()).isEmpty();
+	}
+
+	@Test
+	void toLabelMappingGroupWithoutRootsMapsEveryLeafOnTheWholePath() {
+		final var sourceLabels = List.of(
+			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
+			label("s-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
+			label("s-type-2", "SUBTYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("s-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
+		final var targetLabels = List.of(
+			label("t-cat", "CATEGORY", "Faktura", "FAKTURA"),
+			label("t-type-1", "TYPE", "Annat", "FAKTURA/ANNAT"),
+			label("t-type-2", "SUBTYPE", "Papper", "FAKTURA/ANNAT/PAPPER"),
+			label("t-type-3", "TYPE", "Påminnelse", "FAKTURA/PAMINNELSE"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
+
+		assertThat(group.getMappings())
+			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
+			.containsExactly(
+				tuple("s-type-2", "t-type-2", MatchReason.RESOURCE_PATH_MATCH),
+				tuple("s-type-3", "t-type-3", MatchReason.RESOURCE_PATH_MATCH));
+	}
+
+	@Test
+	void toLabelMappingGroupWithoutRootsMatchesAcrossDifferentOrMissingTopElements() {
+		// The source has the root KC, the target the root ROOT; a second source tree has no root at all
+		final var sourceLabels = List.of(
+			label("s-kc", "CLASS", "Kontaktcenter", "KC"),
+			label("s-access", "CATEGORY", "Behörighet", "KC/ACCESS"),
+			label("s-keycard", "TYPE", "Nyckelkort", "KC/ACCESS/KEYCARD"),
+			label("s-faktura", "CATEGORY", "Faktura", "FAKTURA"),
+			label("s-annat", "TYPE", "Annat", "FAKTURA/ANNAT"));
+		final var targetLabels = List.of(
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-access", "CATEGORY", "Behörighet", "ROOT/ACCESS"),
+			label("t-keycard", "TYPE", "Nyckelkort", "ROOT/ACCESS/KEYCARD"),
+			label("t-faktura", "CATEGORY", "Faktura", "ROOT/FAKTURA"),
+			label("t-annat", "TYPE", "Annat", "ROOT/FAKTURA/ANNAT"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
+
+		assertThat(group.getMappings())
+			.extracting(LabelMapping::getSourceId, LabelMapping::getSuggestedTargetId, LabelMapping::getMatchReason)
+			.containsExactly(
+				tuple("s-annat", "t-annat", MatchReason.RESOURCE_PATH_MATCH),
+				tuple("s-keycard", "t-keycard", MatchReason.RESOURCE_PATH_MATCH));
+	}
+
+	@Test
+	void toLabelMappingGroupReturnsTheNearestCandidatesWithoutSuggestionWhenNothingMatchesExactly() {
+		final var sourceLabels = List.of(
+			label("s-cat", "CATEGORY", "Faktura", "FAKTURA"),
+			label("s-type", "TYPE", "Annat", "FAKTURA/ANNAT"));
+		final var targetLabels = List.of(
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-cat", "CATEGORY", "Faktura", "ROOT/FAKTURA"),
+			label("t-ann", "TYPE", "Ann", "ROOT/FAKTURA/ANN"),
+			label("t-anna", "TYPE", "Anna", "ROOT/FAKTURA/ANNA"));
+
+		final var mapping = mappingOf(toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, "ROOT"), "s-type");
+
+		assertThat(mapping.getSuggestedTargetId()).isNull();
+		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
+		assertThat(mapping.getMatchCandidates()).extracting(LabelCandidate::getId).containsExactly("t-anna", "t-ann", "t-cat");
+		assertThat(mapping.getMatchCandidates().getFirst())
+			.isEqualTo(LabelCandidate.create().withId("t-anna").withDisplayName("Anna").withResourcePath("ROOT/FAKTURA/ANNA").withDisplayNameChain(List.of("Rot", "Faktura", "Anna")));
+	}
+
+	@Test
+	void toLabelMappingGroupLeavesSuggestionNullWhenNoTargetLabelIsBelowTheTargetRoot() {
+		final var sourceLabels = List.of(label("s-cat", "CATEGORY", "Faktura", "FAKTURA"));
+		final var targetLabels = List.of(
+			label("t-root", "CLASS", "Rot", "ROOT"),
+			label("t-other", "CATEGORY", "Faktura", "OTHER/FAKTURA"));
+
+		final var mapping = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, "ROOT").getMappings().getFirst();
+
+		assertThat(mapping.getSuggestedTargetId()).isNull();
+		assertThat(mapping.getMatchReason()).isNull();
+		assertThat(mapping.getMatchCandidates()).isEmpty();
+	}
+
+	@Test
+	void toLabelMappingGroupDoesNotMatchDeprecatedTargetLabels() {
+		final var sourceLabels = List.of(label("s-cat", "CATEGORY", "Faktura", "FAKTURA"));
+		final var targetLabels = List.of(
+			label("t-deprecated", "CATEGORY", "Faktura", "FAKTURA").withDeprecated(true),
+			label("t-other", "CATEGORY", "Fakturor", "FAKTUROR"));
+
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), targetLabels, null, null);
+
+		assertThat(group.getCandidates()).extracting(LabelCandidate::getId).containsExactly("t-other");
 		assertThat(group.getMappings().getFirst().getSuggestedTargetId()).isNull();
-		assertThat(group.getMappings().getFirst().getMatchReason()).isNull();
+		assertThat(group.getMappings().getFirst().getMatchReason()).isEqualTo(MatchReason.BEST_EFFORT);
+		assertThat(group.getMappings().getFirst().getMatchCandidates()).extracting(LabelCandidate::getId).containsExactly("t-other");
 	}
 
 	@Test
-	void toLabelMappingGroupResolvesDisplayNameAndResourcePathFromMetadataLabel() {
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a");
-		// The metadataLabel association has no setter (populated by Hibernate on load); set it reflectively to exercise the
-		// display name / resource path resolution branch.
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId("uuid-a").withDisplayName("Passerkort").withResourcePath("/access/passcard"));
-		final var errand = ErrandEntity.create().withLabels(List.of(label));
+	void toLabelMappingGroupMapsNothingWhenTheErrandCarriesOnlyTheSourceRoot() {
+		final var sourceLabels = List.of(label("s-access", "CLASS", "Behörighet", "ACCESS"));
 
-		final var group = toLabelMappingGroup(errand, candidates);
+		final var group = toLabelMappingGroup(errandWithLabels(sourceLabels), List.of(label("t-access", "CLASS", "Behörighet", "ACCESS")), "ACCESS", null);
 
-		assertThat(group.getCandidates()).isEqualTo(candidates);
-		assertThat(group.getMappings()).hasSize(1);
-		assertThat(group.getMappings().getFirst().getSourceId()).isEqualTo("uuid-a");
-		assertThat(group.getMappings().getFirst().getSourceDisplayName()).isEqualTo("Passerkort");
-		assertThat(group.getMappings().getFirst().getSourceResourcePath()).isEqualTo("/access/passcard");
-	}
-
-	@Test
-	void toLabelMappingGroupWithNullLabels() {
-		// The group is always present; with no source labels and no candidates both inner lists are empty
-		final var group = toLabelMappingGroup(ErrandEntity.create(), null);
-
-		assertThat(group.getCandidates()).isEmpty();
 		assertThat(group.getMappings()).isEmpty();
 	}
 
 	@Test
-	void toLabelMappingGroupSuggestsResourcePathMatchOverDisplayNameMatch() {
-		// RESOURCE_PATH_MATCH has priority: the source resource path matches the second candidate even though the first
-		// candidate shares the source display name
-		final var candidates = List.of(
-			LabelCandidate.create().withId("uuid-display").withDisplayName("Nyckelkort").withResourcePath("/access/other"),
-			LabelCandidate.create().withId("uuid-path").withDisplayName("Passerkort").withResourcePath("/access/keycard"));
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a");
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId("uuid-a").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
-		final var errand = ErrandEntity.create().withLabels(List.of(label));
+	void toLabelMappingGroupLeavesOutSourceLabelsWithoutMetadataLabel() {
+		// The lazy metadataLabel association is only populated by Hibernate on load, so its path is unknown here
+		final var errand = ErrandEntity.create().withLabels(List.of(ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a")));
 
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
+		final var group = toLabelMappingGroup(errand, List.of(label("t-cat", "CATEGORY", "Faktura", "FAKTURA")), null, null);
 
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-path");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
+		assertThat(group.getCandidates()).hasSize(1);
+		assertThat(group.getMappings()).isEmpty();
 	}
 
 	@Test
-	void toLabelMappingGroupSuggestsCaseInsensitiveDisplayNameMatchWhenResourcePathDiffers() {
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a");
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId("uuid-a").withDisplayName("nyckelkort").withResourcePath("/access/passcard"));
-		final var errand = ErrandEntity.create().withLabels(List.of(label));
+	void toLabelMappingGroupWithNullLabels() {
+		// The group is always present; with no source labels and no target labels both inner lists are empty
+		final var group = toLabelMappingGroup(ErrandEntity.create(), null, null, null);
 
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-b");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.DISPLAY_NAME_EXACT);
-	}
-
-	@Test
-	void toLabelMappingGroupLeavesSuggestionNullWhenNeitherPathNorDisplayNameMatches() {
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("/access/keycard"));
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a");
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId("uuid-a").withDisplayName("Passerkort").withResourcePath("/access/passcard"));
-		final var errand = ErrandEntity.create().withLabels(List.of(label));
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isNull();
-		assertThat(mapping.getMatchReason()).isNull();
-	}
-
-	@Test
-	void toLabelMappingGroupSuggestsAncestorResourcePathWhenExactPathMissing() {
-		// The exact source path is absent from the target, but its parent path exists and is suggested
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-parent").withDisplayName("Typ").withResourcePath("CATEGORY-1/TYPE-2"));
-		final var errand = errandWithSourceLabel("Undertyp", "CATEGORY-1/TYPE-2/SUBTYPE-3");
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-parent");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
-	}
-
-	@Test
-	void toLabelMappingGroupSuggestsDeepestAncestorResourcePath() {
-		// Both an ancestor and a grandparent exist in the target; the deepest (closest) ancestor wins
-		final var candidates = List.of(
-			LabelCandidate.create().withId("uuid-root").withDisplayName("Kategori").withResourcePath("CATEGORY-1"),
-			LabelCandidate.create().withId("uuid-parent").withDisplayName("Typ").withResourcePath("CATEGORY-1/TYPE-2"));
-		final var errand = errandWithSourceLabel("Undertyp", "CATEGORY-1/TYPE-2/SUBTYPE-3");
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-parent");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
-	}
-
-	@Test
-	void toLabelMappingGroupPrefersExactResourcePathOverAncestor() {
-		// An exact full-path match takes priority over the ancestor fallback
-		final var candidates = List.of(
-			LabelCandidate.create().withId("uuid-parent").withDisplayName("Typ").withResourcePath("CATEGORY-1/TYPE-2"),
-			LabelCandidate.create().withId("uuid-exact").withDisplayName("Undertyp").withResourcePath("CATEGORY-1/TYPE-2/SUBTYPE-3"));
-		final var errand = errandWithSourceLabel("Undertyp", "CATEGORY-1/TYPE-2/SUBTYPE-3");
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-exact");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
-	}
-
-	@Test
-	void toLabelMappingGroupPrefersAncestorResourcePathMatchOverDisplayNameMatch() {
-		// An ancestor resource-path match outranks an exact display-name match on an unrelated candidate
-		final var candidates = List.of(
-			LabelCandidate.create().withId("uuid-displayname").withDisplayName("Undertyp").withResourcePath("OTHER/PATH"),
-			LabelCandidate.create().withId("uuid-parent").withDisplayName("Typ").withResourcePath("CATEGORY-1/TYPE-2"));
-		final var errand = errandWithSourceLabel("Undertyp", "CATEGORY-1/TYPE-2/SUBTYPE-3");
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-parent");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
-	}
-
-	@Test
-	void toLabelMappingGroupDoesNotMatchSourceAncestorAgainstUnrelatedDeeperCandidate() {
-		// A candidate deeper than (a descendant of) the source path must NOT match; only ancestors-or-self of the source are
-		// considered
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-child").withDisplayName("Undertyp").withResourcePath("CATEGORY-1/TYPE-2/SUBTYPE-3"));
-		final var errand = errandWithSourceLabel("Typ", "CATEGORY-1/TYPE-2");
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSuggestedTargetId()).isNull();
-		assertThat(mapping.getMatchReason()).isNull();
-	}
-
-	@Test
-	void toLabelMappingGroupSuggestsDisplayNameMatchWhenSourceResourcePathIsNull() {
-		// With no source resource path the hierarchical match is skipped entirely and the display-name fallback is used
-		final var candidates = List.of(LabelCandidate.create().withId("uuid-b").withDisplayName("Nyckelkort").withResourcePath("CATEGORY-1"));
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("uuid-a");
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId("uuid-a").withDisplayName("Nyckelkort"));
-		final var errand = ErrandEntity.create().withLabels(List.of(label));
-
-		final var mapping = toLabelMappingGroup(errand, candidates).getMappings().getFirst();
-
-		assertThat(mapping.getSourceResourcePath()).isNull();
-		assertThat(mapping.getSuggestedTargetId()).isEqualTo("uuid-b");
-		assertThat(mapping.getMatchReason()).isEqualTo(MatchReason.DISPLAY_NAME_EXACT);
-	}
-
-	@Test
-	void toLabelMappingGroupMapsEachSourceLabelIndependentlyWithSharedCandidates() {
-		// An errand with several labels: one matches by resource path, one by display name, one not at all - each is mapped
-		// independently while sharing the same candidate list
-		final var candidates = List.of(
-			LabelCandidate.create().withId("uuid-path").withDisplayName("Typ").withResourcePath("CATEGORY-1/TYPE-2"),
-			LabelCandidate.create().withId("uuid-displayname").withDisplayName("Nyckelkort").withResourcePath("OTHER/PATH"));
-		final var errand = ErrandEntity.create().withLabels(List.of(
-			sourceLabel("src-path", "Typ", "CATEGORY-1/TYPE-2"),
-			sourceLabel("src-displayname", "nyckelkort", "NO/MATCH"),
-			sourceLabel("src-none", "Okänd", "NONE")));
-
-		final var group = toLabelMappingGroup(errand, candidates);
-		final var mappings = group.getMappings();
-
-		// The candidate pool lives once on the group, shared by every mapping
-		assertThat(group.getCandidates()).isEqualTo(candidates);
-		assertThat(mappings).hasSize(3);
-
-		assertThat(mappings.get(0).getSourceId()).isEqualTo("src-path");
-		assertThat(mappings.get(0).getSuggestedTargetId()).isEqualTo("uuid-path");
-		assertThat(mappings.get(0).getMatchReason()).isEqualTo(MatchReason.RESOURCE_PATH_MATCH);
-
-		assertThat(mappings.get(1).getSourceId()).isEqualTo("src-displayname");
-		assertThat(mappings.get(1).getSuggestedTargetId()).isEqualTo("uuid-displayname");
-		assertThat(mappings.get(1).getMatchReason()).isEqualTo(MatchReason.DISPLAY_NAME_EXACT);
-
-		assertThat(mappings.get(2).getSourceId()).isEqualTo("src-none");
-		assertThat(mappings.get(2).getSuggestedTargetId()).isNull();
-		assertThat(mappings.get(2).getMatchReason()).isNull();
+		assertThat(group.getCandidates()).isEmpty();
+		assertThat(group.getMappings()).isEmpty();
 	}
 
 	@Test
@@ -515,40 +466,50 @@ class HandoverPreviewMapperTest {
 		// "Fruit" (a parent, matched case-insensitively) sorts before its child "fruit/apple", which in turn precedes the
 		// unrelated sibling "fruit-basket" (a plain lexicographic sort would place "fruit-basket" before "fruit/apple" since
 		// '-' < '/'); the unset path sorts last
-		final var candidates = List.of(
-			LabelCandidate.create().withId("basket").withResourcePath("fruit-basket"),
-			LabelCandidate.create().withId("apple").withResourcePath("fruit/apple"),
-			LabelCandidate.create().withId("fruit").withResourcePath("Fruit"),
-			LabelCandidate.create().withId("none").withResourcePath(null));
+		final var targetLabels = List.of(
+			MetadataLabelEntity.create().withId("basket").withResourcePath("fruit-basket"),
+			MetadataLabelEntity.create().withId("apple").withResourcePath("fruit/apple"),
+			MetadataLabelEntity.create().withId("fruit").withResourcePath("Fruit"),
+			MetadataLabelEntity.create().withId("none"));
 
-		final var sorted = toLabelMappingGroup(ErrandEntity.create(), candidates).getCandidates();
+		final var sorted = toLabelMappingGroup(ErrandEntity.create(), targetLabels, null, null).getCandidates();
 
 		assertThat(sorted).extracting(LabelCandidate::getResourcePath)
 			.containsExactly("Fruit", "fruit/apple", "fruit-basket", null);
 	}
 
 	@Test
-	void toLabelMappingGroupSortsMappingsByResourcePathNullsLast() {
-		// Mappings are ordered by source resource path; the entry whose lazy metadataLabel is unset (null path) sorts last
-		final var errand = ErrandEntity.create().withLabels(List.of(
-			sourceLabel("b", "Beta", "CATEGORY-2"),
-			ErrandLabelEmbeddable.create().withMetadataLabelId("no-path"),
-			sourceLabel("a", "Alpha", "CATEGORY-1")));
+	void toLabelMappingGroupSortsMappingsByResourcePath() {
+		final var sourceLabels = List.of(
+			label("b", "CATEGORY", "Beta", "CATEGORY-2"),
+			label("a", "CATEGORY", "Alpha", "CATEGORY-1"));
 
-		final var mappings = toLabelMappingGroup(errand, List.of()).getMappings();
+		final var mappings = toLabelMappingGroup(errandWithLabels(sourceLabels), List.of(), null, null).getMappings();
 
-		assertThat(mappings).extracting(LabelMapping::getSourceId).containsExactly("a", "b", "no-path");
+		assertThat(mappings).extracting(LabelMapping::getSourceId).containsExactly("a", "b");
 	}
 
-	private static ErrandEntity errandWithSourceLabel(final String sourceDisplayName, final String sourceResourcePath) {
-		return ErrandEntity.create().withLabels(List.of(sourceLabel("uuid-a", sourceDisplayName, sourceResourcePath)));
+	private static MetadataLabelEntity label(final String id, final String classification, final String displayName, final String resourcePath) {
+		return MetadataLabelEntity.create()
+			.withId(id)
+			.withClassification(classification)
+			.withDisplayName(displayName)
+			.withResourceName(resourcePath.substring(resourcePath.lastIndexOf('/') + 1))
+			.withResourcePath(resourcePath);
 	}
 
-	private static ErrandLabelEmbeddable sourceLabel(final String id, final String displayName, final String resourcePath) {
-		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId(id);
+	private static LabelMapping mappingOf(final LabelMappingGroup group, final String sourceId) {
+		return group.getMappings().stream().filter(mapping -> sourceId.equals(mapping.getSourceId())).findFirst().orElseThrow();
+	}
+
+	private static ErrandEntity errandWithLabels(final List<MetadataLabelEntity> labels) {
+		return ErrandEntity.create().withLabels(labels.stream().map(HandoverPreviewMapperTest::sourceLabel).toList());
+	}
+
+	private static ErrandLabelEmbeddable sourceLabel(final MetadataLabelEntity metadataLabel) {
+		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId(metadataLabel.getId());
 		// The metadataLabel association has no setter (populated by Hibernate on load); set it reflectively
-		ReflectionTestUtils.setField(label, "metadataLabel",
-			MetadataLabelEntity.create().withId(id).withDisplayName(displayName).withResourcePath(resourcePath));
+		ReflectionTestUtils.setField(label, "metadataLabel", metadataLabel);
 		return label;
 	}
 
