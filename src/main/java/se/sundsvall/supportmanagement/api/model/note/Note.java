@@ -57,7 +57,7 @@ public class Note {
 	@NullOrNotBlank(groups = OnUpdate.class)
 	private String body;
 
-	@Schema(description = "Category of the note, one of the note categories registered for the namespace", examples = "PHONE_CALL", maxLength = 255)
+	@Schema(description = "Category of the note, one of the note categories registered for the namespace. An empty value in an update removes it", examples = "PHONE_CALL", maxLength = 255)
 	@Size(max = 255, groups = {
 		Default.class, OnCreate.class, OnUpdate.class
 	})

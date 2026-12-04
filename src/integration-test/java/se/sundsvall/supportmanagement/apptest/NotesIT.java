@@ -511,4 +511,31 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequestAndVerifyResponse();
 	}
+
+	/**
+	 * An empty category removes the category of the note, and the other fields keep their values.
+	 */
+	@Test
+	void test23_updateNoteRemovingTheCategory() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"0\"")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
 }

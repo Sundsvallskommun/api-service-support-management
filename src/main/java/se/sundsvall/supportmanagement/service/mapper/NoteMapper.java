@@ -14,6 +14,7 @@ import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbedd
 import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toCollection;
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 public final class NoteMapper {
 
@@ -36,15 +37,15 @@ public final class NoteMapper {
 	}
 
 	/**
-	 * Applies the fields the patch carries. A null field leaves the stored value as it is. Participants that are sent
-	 * replace the stored ones as a whole, unless they are the same participants in the same order, which leaves the stored
-	 * ones in place.
+	 * Applies the fields the patch carries. A null field leaves the stored value as it is, and an empty category removes
+	 * the category. Participants that are sent replace the stored ones as a whole, unless they are the same participants
+	 * in the same order, which leaves the stored ones in place.
 	 */
 	public static NoteEntity updateNoteEntity(final NoteEntity entity, final Note note) {
 		ofNullable(note.getRole()).ifPresent(entity::setRole);
 		ofNullable(note.getSubject()).ifPresent(entity::setSubject);
 		ofNullable(note.getBody()).ifPresent(entity::setBody);
-		ofNullable(note.getCategory()).ifPresent(entity::setCategory);
+		ofNullable(note.getCategory()).ifPresent(value -> entity.setCategory(isEmpty(value) ? null : value));
 		ofNullable(note.getParticipants())
 			.map(NoteMapper::toNoteParticipantEmbeddables)
 			.filter(participants -> !participants.equals(entity.getParticipants()))

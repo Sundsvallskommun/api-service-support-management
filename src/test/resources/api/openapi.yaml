@@ -29573,7 +29573,7 @@ components:
         category:
           type: string
           description: "Category of the note, one of the note categories registered\
-            \ for the namespace"
+            \ for the namespace. An empty value in an update removes it"
           examples:
           - PHONE_CALL
           maxLength: 255

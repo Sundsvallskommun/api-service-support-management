@@ -145,6 +145,20 @@ class NoteMapperTest {
 		assertThat(result.getParticipants()).isSameAs(participants);
 	}
 
+	@Test
+	void testUpdateNoteEntityWithAnEmptyCategoryRemovesTheCategory() {
+
+		// Arrange
+		final var entity = storedNote();
+
+		// Act
+		updateNoteEntity(entity, Note.create().withCategory(""));
+
+		// Assert
+		assertThat(entity.getCategory()).isNull();
+		assertThat(entity).usingRecursiveComparison().ignoringFields("category").isEqualTo(storedNote());
+	}
+
 	/**
 	 * The same participants in the same order leave the stored list in place.
 	 */

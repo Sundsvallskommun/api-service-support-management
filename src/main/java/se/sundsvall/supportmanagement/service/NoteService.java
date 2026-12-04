@@ -97,8 +97,8 @@ public class NoteService {
 
 	/**
 	 * Applies the fields the patch carries. A category the patch changes to must be one the namespace has registered,
-	 * while the category the note already holds is accepted as it is. Only a patch that changes the note sets its
-	 * modifier and its modified time, and moves its version.
+	 * while the category the note already holds is accepted as it is, and an empty category removes it. Only a patch that
+	 * changes the note sets its modifier and its modified time, and moves its version.
 	 */
 	@Transactional
 	public Note updateNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch, final Note note) {
@@ -109,6 +109,7 @@ public class NoteService {
 		logMissingIfMatch(ifMatch, "PATCH", namespace, municipalityId, errandId, noteId);
 		validateIfMatch(ifMatch, entity.getVersion());
 		ofNullable(note.getCategory())
+			.filter(not(String::isEmpty))
 			.filter(category -> !category.equals(entity.getCategory()))
 			.ifPresent(category -> noteValidator.validateCategory(namespace, municipalityId, category));
 

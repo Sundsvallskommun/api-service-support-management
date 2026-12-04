@@ -405,6 +405,72 @@ class NoteServiceTest {
 		verify(noteRepositoryMock, never()).saveAndFlush(any());
 	}
 
+	/**
+	 * An empty category removes the category of the note, without being checked against the namespace.
+	 */
+	@Test
+	void updateNoteRemovingTheCategory() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		final var result = service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withCategory(""));
+
+		// Assert
+		verify(noteRepositoryMock).saveAndFlush(same(entity));
+		assertThat(entity.getCategory()).isNull();
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+		assertThat(result.getCategory()).isNull();
+		verifyNoInteractions(noteValidatorMock);
+	}
+
+	/**
+	 * An empty category on a note without a category leaves the note as it stands.
+	 */
+	@Test
+	void updateNoteRemovingACategoryTheNoteDoesNotHave() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote().withCategory(null);
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withCategory(""));
+
+		// Assert
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote().withCategory(null));
+		verifyNoInteractions(noteValidatorMock);
+	}
+
+	/**
+	 * Only an empty category removes the category. A category of blanks is checked against the namespace like any other.
+	 */
+	@Test
+	void updateNoteWithABlankCategory() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		doThrow(Problem.valueOf(BAD_REQUEST, "not a valid note category")).when(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, " ");
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withCategory(" ")));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+	}
+
 	@Test
 	void updateNoteThatIsNotFound() {
 
