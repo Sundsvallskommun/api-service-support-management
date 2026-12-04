@@ -1,7 +1,9 @@
 package se.sundsvall.supportmanagement.integration.db;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -154,6 +156,32 @@ class RevisionRepositoryTest {
 	@Test
 	void findIdsByNamespaceAndMunicipalityIdAndEntityIdNotFound() {
 		assertThat(repository.findIdsByNamespaceAndMunicipalityIdAndEntityId(NAMESPACE, MUNICIPALITY_ID, "does-not-exist")).isNotNull().isEmpty();
+	}
+
+	@Test
+	@DisplayName("Verification that the ids of the revisions of several entities are those of their revisions alone, in their namespace and municipality")
+	void findIdsByNamespaceAndMunicipalityIdAndEntityIdIn() {
+		final var first = saveNoteRevision("first-note", 0);
+		final var second = saveNoteRevision("second-note", 0);
+		final var secondAgain = saveNoteRevision("second-note", 1);
+		saveNoteRevision("third-note", 0);
+
+		assertThat(repository.findIdsByNamespaceAndMunicipalityIdAndEntityIdIn(NAMESPACE, MUNICIPALITY_ID, List.of("first-note", "second-note", "does-not-exist")))
+			.extracting(IdProjection::getId)
+			.containsExactlyInAnyOrder(first, second, secondAgain);
+
+		assertThat(repository.findIdsByNamespaceAndMunicipalityIdAndEntityIdIn("other-namespace", MUNICIPALITY_ID, List.of("first-note"))).isEmpty();
+		assertThat(repository.findIdsByNamespaceAndMunicipalityIdAndEntityIdIn(NAMESPACE, "2305", List.of("first-note"))).isEmpty();
+	}
+
+	private String saveNoteRevision(final String noteId, final int version) {
+		return repository.save(RevisionEntity.create()
+			.withNamespace(NAMESPACE)
+			.withMunicipalityId(MUNICIPALITY_ID)
+			.withEntityId(noteId)
+			.withEntityType("NoteEntity")
+			.withSerializedSnapshot("{}")
+			.withVersion(version)).getId();
 	}
 
 	private boolean isValidUUID(final String value) {

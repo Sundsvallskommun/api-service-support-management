@@ -916,6 +916,18 @@ class EventServiceTest {
 	}
 
 	@Test
+	@DisplayName("Verification that a note event about an active errand notifies its handler and its subscribers, and runs the auto-subscribe")
+	void aNoteEventOfAnActiveErrandNotifies() {
+		final var entity = ErrandEntity.create().withMunicipalityId("2281").withNamespace("ALKT").withId(randomUUID().toString()).withAssignedUserId("assignedUserId").withLifecycle(ErrandLifecycle.ACTIVE);
+
+		service.createErrandNoteEvent(EventType.UPDATE, "message", "logKey", entity, randomUUID().toString(), null, null);
+
+		verify(notificationServiceMock).createNotification(same(entity), any());
+		verify(notificationDispatchRepositoryMock).save(any());
+		verify(eventPublisherMock).publishEvent(new AutoSubscribeEvent(entity));
+	}
+
+	@Test
 	@DisplayName("Verification that a note event is no errand event, and reaches no process")
 	void aNoteEventIsNotPublished() {
 		final var entity = ErrandEntity.create().withMunicipalityId("2281").withNamespace("ALKT").withId(randomUUID().toString());

@@ -15,6 +15,7 @@ import se.sundsvall.supportmanagement.integration.db.model.ErrandPhaseEntity;
 import se.sundsvall.supportmanagement.integration.db.model.JsonParameterEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MeasureEntity;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NotificationEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ParameterEntity;
 import se.sundsvall.supportmanagement.integration.db.model.PhaseTransitionEntity;
@@ -39,6 +40,7 @@ public class CircularReferenceExclusionStrategy implements ExclusionStrategy {
 		Map.entry(StakeholderParameterEntity.class, Set.of("stakeholderEntity")),
 		Map.entry(ParameterEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(MetadataLabelEntity.class, Set.of("parent")),
+		Map.entry(NoteEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(NotificationEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(ErrandPhaseEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(PhaseTransitionEntity.class, Set.of(PHASE_ENTITY)),

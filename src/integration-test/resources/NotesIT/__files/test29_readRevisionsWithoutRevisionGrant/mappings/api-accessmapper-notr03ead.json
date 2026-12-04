@@ -1,0 +1,14 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-accessmapper/2506/NAMESPACE-2507/access/ad/notr03ead"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"bodyFileName": "test29_readRevisionsWithoutRevisionGrant/responses/api-accessmapper-notr03ead.json",
+		"status": 200
+	},
+	"name": "api-accessmapper-notr03ead"
+}

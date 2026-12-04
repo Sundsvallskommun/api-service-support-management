@@ -30,6 +30,13 @@ public final class Constants {
 	public static final String EXTERNAL_TAG_KEY_NAMESPACE = "Namespace";
 	public static final String EXTERNAL_TAG_KEY_CHANNEL = "Channel";
 	public static final String EXTERNAL_TAG_KEY_STATUS = "Status";
+	/**
+	 * The texts of the events a note writes in the history of its errand, whether the note is kept by the notes service or
+	 * stored in Support Management.
+	 */
+	public static final String EVENT_LOG_CREATE_ERRAND_NOTE = "Ärendenotering har skapats.";
+	public static final String EVENT_LOG_UPDATE_ERRAND_NOTE = "Ärendenotering har uppdaterats.";
+	public static final String EVENT_LOG_DELETE_ERRAND_NOTE = "Ärendenotering har raderats.";
 
 	private Constants() {}
 }

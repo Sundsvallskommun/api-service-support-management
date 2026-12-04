@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.RevisionEntity;
 
 import static java.util.Collections.emptyList;
@@ -27,18 +28,44 @@ public class RevisionMapper {
 
 	private RevisionMapper() {}
 
-	public static RevisionEntity toRevisionEntity(final ErrandEntity entity, final int version) {
+	/**
+	 * A revision of an errand, holding the snapshot {@link #toSerializedSnapshot(ErrandEntity)} writes. The version is
+	 * left unset, for the one writing the revision to give it.
+	 */
+	public static RevisionEntity toRevisionEntity(final ErrandEntity entity) {
 		return RevisionEntity.create()
 			.withNamespace(entity.getNamespace())
 			.withMunicipalityId(entity.getMunicipalityId())
 			.withEntityId(entity.getId())
 			.withEntityType(entity.getClass().getSimpleName())
-			.withVersion(version)
 			.withSerializedSnapshot(toSerializedSnapshot(entity));
 	}
 
 	public static String toSerializedSnapshot(final ErrandEntity entity) {
 
+		return Optional.ofNullable(entity)
+			.map(GSON::toJson)
+			.orElse(null);
+	}
+
+	/**
+	 * A revision of a note stored in SupportManagement, of the type {@code NoteEntity} and holding the snapshot
+	 * {@link #toSerializedSnapshot(NoteEntity)} writes. The version is left unset, for the one writing the revision to
+	 * give it.
+	 */
+	public static RevisionEntity toRevisionEntity(final NoteEntity entity) {
+		return RevisionEntity.create()
+			.withNamespace(entity.getNamespace())
+			.withMunicipalityId(entity.getMunicipalityId())
+			.withEntityId(entity.getId())
+			.withEntityType(NoteEntity.class.getSimpleName())
+			.withSerializedSnapshot(toSerializedSnapshot(entity));
+	}
+
+	/**
+	 * The snapshot of a note: its fields and its participants, but neither the errand it belongs to nor its version.
+	 */
+	public static String toSerializedSnapshot(final NoteEntity entity) {
 		return Optional.ofNullable(entity)
 			.map(GSON::toJson)
 			.orElse(null);

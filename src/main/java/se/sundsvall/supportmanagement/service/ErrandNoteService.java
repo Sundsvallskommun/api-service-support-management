@@ -30,6 +30,9 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_CREATE_ERRAND_NOTE;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_DELETE_ERRAND_NOTE;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_UPDATE_ERRAND_NOTE;
 import static se.sundsvall.supportmanagement.service.mapper.ErrandNoteMapper.toCreateNoteRequest;
 import static se.sundsvall.supportmanagement.service.mapper.ErrandNoteMapper.toErrandNote;
 import static se.sundsvall.supportmanagement.service.mapper.ErrandNoteMapper.toFindErrandNotesResponse;
@@ -40,9 +43,6 @@ public class ErrandNoteService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ErrandNoteService.class);
 
-	private static final String EVENT_LOG_CREATE_ERRAND_NOTE = "Ärendenotering har skapats.";
-	private static final String EVENT_LOG_UPDATE_ERRAND_NOTE = "Ärendenotering har uppdaterats.";
-	private static final String EVENT_LOG_DELETE_ERRAND_NOTE = "Ärendenotering har raderats.";
 	private static final String CLIENT_ID = "support-management";
 	private static final String NOTE_NOT_FOUND_ON_ERRAND = "A note with id '%s' could not be found on errand with id '%s'";
 

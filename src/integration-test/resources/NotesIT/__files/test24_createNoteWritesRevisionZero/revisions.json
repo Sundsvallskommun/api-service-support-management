@@ -1,0 +1,9 @@
+[
+	{
+		"id": "${json-unit.any-string}",
+		"entityId": "${json-unit.any-string}",
+		"entityType": "NoteEntity",
+		"version": 0,
+		"created": "${json-unit.any-string}"
+	}
+]

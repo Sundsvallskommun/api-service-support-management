@@ -31,7 +31,8 @@ class SoftDeleteChokePointTest {
 		entry("existsWithLockingByIdAndNamespaceAndMunicipalityId", "AccessControlService.getErrandIncludingDeleted, and the row locks of the attachment sequence and the process relay"),
 		// The retention purge removes soft deleted errands as it removes any other, and a handover reads an errand already
 		// held to access, or the one it has just created.
-		entry("findByIdAndNamespaceAndMunicipalityId", "retention purge, and handover of an errand already verified"),
+		entry("findByIdAndNamespaceAndMunicipalityId", "handover of an errand already verified"),
+		entry("findWithLockingByIdAndNamespaceAndMunicipalityId", "retention purge, which locks the errand before removing it"),
 		// The action and suspension workers lock the errand and leave a soft deleted one waiting themselves, and the removal
 		// of soft deleted errands locks the errand before deleting it for good.
 		entry("findWithLockingById", "ActionWorker and SuspensionWorker, which check the deletion after locking, and the removal of soft deleted errands"),

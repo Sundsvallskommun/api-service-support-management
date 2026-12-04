@@ -1,0 +1,16 @@
+[
+	{
+		"id": "${json-unit.any-string}",
+		"entityId": "a7000000-0000-0000-0000-000000000001",
+		"entityType": "NoteEntity",
+		"version": 0,
+		"created": "${json-unit.any-string}"
+	},
+	{
+		"id": "${json-unit.any-string}",
+		"entityId": "a7000000-0000-0000-0000-000000000001",
+		"entityType": "NoteEntity",
+		"version": 1,
+		"created": "${json-unit.any-string}"
+	}
+]
