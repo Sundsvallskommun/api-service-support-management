@@ -1,0 +1,5 @@
+{
+	"title": "Bad Request",
+	"status": 400,
+	"detail": "'UNKNOWN' is not a valid note category for namespace 'NAMESPACE-ARTEFACT' and municipality with id '2281'"
+}

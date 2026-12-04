@@ -1,0 +1,85 @@
+{
+	"attachments": [
+		{
+			"fileName": "yttrande.txt",
+			"fileSize": 3,
+			"id": "a5000000-0000-0000-0000-000000000001",
+			"mimeType": "text/plain",
+			"purpose": {
+				"displayName": "Underlag",
+				"id": "f6000000-0000-0000-0000-000000000001",
+				"name": "SUPPORTING"
+			},
+			"sequenceNumber": 1
+		}
+	],
+	"created": "2024-01-10T12:00:00+01:00",
+	"createdBy": "joe01doe",
+	"id": "f2000000-0000-0000-0000-000000000001",
+	"investigatorUserId": "joe01doe",
+	"parameters": [
+		{
+			"displayName": "Kontrollerade källor",
+			"group": "underlag",
+			"key": "checkedSources",
+			"values": [
+				"Skatteverket",
+				"Kronofogden"
+			]
+		},
+		{
+			"key": "riskLevel",
+			"values": [
+				"low"
+			]
+		}
+	],
+	"sections": [
+		{
+			"assessment": "APPROVED",
+			"heading": "Ekonomisk skötsamhet",
+			"id": "f3000000-0000-0000-0000-000000000001",
+			"parameters": [
+				{
+					"key": "creditCheck",
+					"values": [
+						"UC"
+					]
+				}
+			],
+			"sectionKey": "financial",
+			"sortOrder": 1,
+			"text": "Inga betalningsanmärkningar finns registrerade."
+		},
+		{
+			"assessment": "PENDING",
+			"heading": "Lokalen",
+			"id": "f3000000-0000-0000-0000-000000000002",
+			"parameters": [
+				{
+					"key": "area",
+					"values": [
+						"120"
+					]
+				},
+				{
+					"displayName": "Checklista",
+					"group": "lokal",
+					"key": "checklist",
+					"values": [
+						"ventilation",
+						"brandskydd"
+					]
+				}
+			],
+			"sectionKey": "premises",
+			"sortOrder": 2
+		}
+	],
+	"startedAt": "2024-01-16T09:00:00+01:00",
+	"status": "ACTIVE",
+	"summary": "Kontroll av ekonomi och lokal har genomförts.",
+	"title": "Utredning av personlig lämplighet",
+	"type": "SUITABILITY",
+	"version": 0
+}

@@ -821,8 +821,8 @@ class ErrandDecisionProcessIT extends AbstractAppTest {
 
 	/**
 	 * An errand whose process has ended holds a decision that can no longer be changed, and is deleted for good all the
-	 * same once it has been soft deleted for long enough, together with the decision. Its process is told that the errand
-	 * is gone.
+	 * same once it has been soft deleted for long enough, together with the decision and the note it holds. Its process is
+	 * told that the errand is gone.
 	 */
 	@Test
 	@DisplayName("Verification that a soft deleted errand holding a decision that can no longer be changed is deleted for good, and its process is told")

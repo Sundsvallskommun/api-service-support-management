@@ -19,6 +19,7 @@ import org.hibernate.search.mapper.orm.scope.SearchScope;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -190,7 +191,7 @@ class ErrandReindexServiceTest {
 		final var started = job(JobStatus.PENDING, null);
 		when(lockProviderMock.lock(any())).thenReturn(Optional.of(lockMock));
 		when(jobServiceMock.stealStaleLease(NAMESPACE, MUNICIPALITY_ID, SEARCH_REINDEX, STALE_AFTER)).thenReturn(true);
-		when(errandsRepositoryMock.count(any(Specification.class))).thenReturn(42L);
+		when(errandsRepositoryMock.count(ArgumentMatchers.<Specification<ErrandEntity>>any())).thenReturn(42L);
 		when(jobServiceMock.launch(specCaptor.capture(), eq(taskExecutorMock), toRunCaptor.capture(), carryOutCaptor.capture(), eq(ErrandReindexService.COULD_NOT_START)))
 			.thenReturn(started);
 

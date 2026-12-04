@@ -26,8 +26,8 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * <p>
  * Used by both the single errand delete and the retention purge.
  * <p>
- * Notes live in a neighbouring service and are guarded here: a failure there is logged and the errand is removed
- * regardless, leaving its notes behind.
+ * The notes kept by the notes service are guarded here: a failure there is logged and the errand is removed
+ * regardless, leaving those notes behind. The notes stored in SupportManagement go with the errand row.
  * <p>
  * Conversations are not guarded here. {@link ConversationService#deleteByErrandId(ErrandEntity)} handles the failures
  * of the neighbouring service itself, one conversation and one relation at a time, and any failure it passes on fails
@@ -167,7 +167,7 @@ public class ErrandDataDeleter {
 	}
 
 	/**
-	 * Removes the notes of an errand, however many there are.
+	 * Removes the notes the notes service keeps for an errand, however many there are.
 	 * <p>
 	 * The first page is asked for in every round, since every note that is read is also removed and the notes behind it
 	 * move up to take its place. A page that did not fill up is the last one.

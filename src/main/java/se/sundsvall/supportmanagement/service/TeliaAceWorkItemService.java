@@ -60,7 +60,7 @@ public class TeliaAceWorkItemService {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
 	public void onTeliaAceNotificationRequested(final TeliaAceNotificationRequestedEvent event) {
 		try {
-			requiresNewTransaction.executeWithoutResult(status -> notify(event.errand(), event.email()));
+			requiresNewTransaction.executeWithoutResult(_ -> notify(event.errand(), event.email()));
 		} catch (final Exception e) {
 			LOG.warn("Failed to queue Telia ACE work item for errand {}: {}", event.errand().getId(), e.getMessage());
 			event.setUnHealthyConsumer().accept("Failed to queue Telia ACE work item for errand " + event.errand().getId());

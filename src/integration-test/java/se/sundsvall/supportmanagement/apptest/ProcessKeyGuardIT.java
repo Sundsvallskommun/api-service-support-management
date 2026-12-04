@@ -57,7 +57,6 @@ class ProcessKeyGuardIT extends AbstractAppTest {
 	private static final String ERRAND_WITHOUT_PROCESS = "aa000000-0000-0000-0000-0000000000a2";
 	private static final String ERRAND_WITH_FINISHED_PROCESS = "aa000000-0000-0000-0000-0000000000a3";
 	private static final String APPLICATION_LABEL = "bb000000-0000-0000-0000-0000000000b1";
-	private static final String SUPERVISION_LABEL = "bb000000-0000-0000-0000-0000000000b2";
 
 	private static final String REQUEST_FILE = "request.json";
 	private static final String RESPONSE_FILE = "response.json";

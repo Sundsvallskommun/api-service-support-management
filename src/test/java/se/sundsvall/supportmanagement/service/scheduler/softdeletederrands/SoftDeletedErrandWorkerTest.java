@@ -72,7 +72,11 @@ class SoftDeletedErrandWorkerTest {
 		// Three batches for the namespace keeping its soft deleted errands for 30 days, the last of them empty, and two for
 		// the one keeping them for a single day
 		when(errandsRepositoryMock.findIdsAfter(any(), any(), anyInt()))
-			.thenReturn(firstBatch, List.of("id-restored", "id-failing", "id-last"), emptyList(), List.of("id-short"), emptyList());
+			.thenReturn(firstBatch)
+			.thenReturn(List.of("id-restored", "id-failing", "id-last"))
+			.thenReturn(emptyList())
+			.thenReturn(List.of("id-short"))
+			.thenReturn(emptyList());
 		when(errandServiceMock.deleteSoftDeletedErrand(any(), any())).thenReturn(true);
 		when(errandServiceMock.deleteSoftDeletedErrand(eq("id-restored"), any())).thenReturn(false);
 		when(errandServiceMock.deleteSoftDeletedErrand(eq("id-failing"), any())).thenThrow(new IllegalStateException("database unavailable"));
@@ -102,7 +106,7 @@ class SoftDeletedErrandWorkerTest {
 	@Test
 	void deleteSoftDeletedErrandsWhenAnErrandFailsWithoutMessage() {
 		when(namespaceConfigRepositoryMock.findAll()).thenReturn(List.of(config("NAMESPACE", 30)));
-		when(errandsRepositoryMock.findIdsAfter(any(), any(), anyInt())).thenReturn(List.of("id-failing"), emptyList());
+		when(errandsRepositoryMock.findIdsAfter(any(), any(), anyInt())).thenReturn(List.of("id-failing")).thenReturn(emptyList());
 		when(errandServiceMock.deleteSoftDeletedErrand(eq("id-failing"), any())).thenThrow(new IllegalStateException());
 
 		// An errand that fails leaves the walk of its namespace to carry on, so the namespace is not accounted as aborted
@@ -120,7 +124,9 @@ class SoftDeletedErrandWorkerTest {
 		worker = workerWith(2);
 		when(namespaceConfigRepositoryMock.findAll()).thenReturn(List.of(config("BACKLOG", 30), config("NAMESPACE", 30)));
 		when(errandsRepositoryMock.findIdsAfter(any(), any(), anyInt()))
-			.thenReturn(List.of("id-a", "id-failing", "id-c", "id-d"), List.of("id-e"), emptyList());
+			.thenReturn(List.of("id-a", "id-failing", "id-c", "id-d"))
+			.thenReturn(List.of("id-e"))
+			.thenReturn(emptyList());
 		when(errandServiceMock.deleteSoftDeletedErrand(any(), any())).thenReturn(true);
 		when(errandServiceMock.deleteSoftDeletedErrand(eq("id-failing"), any())).thenThrow(new IllegalStateException("database unavailable"));
 
@@ -155,7 +161,8 @@ class SoftDeletedErrandWorkerTest {
 		when(namespaceConfigRepositoryMock.findAll()).thenReturn(List.of(config("FAILING", 30), config("NAMESPACE", 30), config("BROKEN", 30)));
 		when(errandsRepositoryMock.findIdsAfter(any(), any(), anyInt()))
 			.thenThrow(new IllegalStateException("circuit breaker open"))
-			.thenReturn(List.of("id-1"), emptyList())
+			.thenReturn(List.of("id-1"))
+			.thenReturn(emptyList())
 			.thenThrow(new IllegalStateException());
 		when(errandServiceMock.deleteSoftDeletedErrand(eq("id-1"), any())).thenReturn(true);
 

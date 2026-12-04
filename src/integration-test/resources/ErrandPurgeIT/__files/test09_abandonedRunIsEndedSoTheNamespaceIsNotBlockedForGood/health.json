@@ -1,0 +1,6 @@
+{
+	"details": {
+		"Reason": "${json-unit.regex}^1 run[(]s[)] stopped being reported on and were ended here, leaving the work each was carrying out half done: ERRAND_PURGE aaaaaaaa-0000-0000-0000-000000000003 in namespace PURGE-NAMESPACE for municipality 2281, last written to .+[.]$"
+	},
+	"status": "RESTRICTED"
+}

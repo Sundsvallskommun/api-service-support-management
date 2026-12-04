@@ -67,8 +67,8 @@ public class NamespaceConfigService {
 	private static final List<EventSubType> REQUIRED_PROCESS_TRIGGERS = List.of(EventSubType.ERRAND, EventSubType.DECISION);
 
 	/**
-	 * The sub types no event published to a process ever has: notes are kept by the notes service, outside the transaction
-	 * an outbox row is written in, and system events are written about labels rather than errands.
+	 * The sub types no event published to a process ever has: no event about a note is published, and system events are
+	 * written about labels rather than errands.
 	 */
 	private static final Set<EventSubType> UNPUBLISHED_PROCESS_TRIGGERS = EnumSet.of(EventSubType.NOTE, EventSubType.SYSTEM);
 

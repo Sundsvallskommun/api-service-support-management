@@ -759,6 +759,28 @@ VALUES ('d3000000-0000-0000-0000-000000000001', 'GENERAL', 'Allmänt', 2, false,
        ('d3000000-0000-0000-0000-000000000005', 'GENERAL', 'Allmänt', 1, false, 'NAMESPACE-2506', '2506', '2024-01-10 12:00:00.000');
 
 -- -----------------------------------
+-- Notes: three on the artefact errand, two of them created at the same moment and inserted out of the order of their
+-- ids, one on an errand of NAMESPACE-1 and one on the resource controlled errand of NAMESPACE-2507. The participants
+-- of the first note are inserted out of their order.
+-- -----------------------------------
+INSERT INTO note(id, errand_id, municipality_id, namespace, role, subject, body, category, created, created_by, modified, modified_by, version)
+VALUES ('a7000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '2281', 'NAMESPACE-ARTEFACT', 'FIRST_LINE_SUPPORT',
+        'Samtal med sökanden', 'Sökanden ringde och frågade när beslutet kommer.', 'PHONE_CALL', '2026-01-01 10:00:00.000', 'joe01doe', null, null, 0),
+       ('a7000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000001', '2281', 'NAMESPACE-ARTEFACT', 'FIRST_LINE_SUPPORT',
+        'Uppföljning', 'Sökanden har skickat in kompletteringen.', 'MEETING', '2026-01-02 10:00:00.000', 'joe01doe', null, null, 0),
+       ('a7000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', '2281', 'NAMESPACE-ARTEFACT', 'CASEWORKER',
+        'Platsbesök', 'Lokalen besöktes tillsammans med miljökontoret.', 'MEETING', '2026-01-02 10:00:00.000', 'joe01doe', '2026-01-03 09:00:00.000', 'lis04son', 2),
+       ('a7000000-0000-0000-0000-000000000004', 'cc236cf1-c00f-4479-8341-ecf5dd90b5b9', '2281', 'NAMESPACE-1', 'FIRST_LINE_SUPPORT',
+        'Samtal', 'Ärendet gäller ett annat ärende.', 'GENERAL', '2026-01-01 10:00:00.000', 'joe01doe', null, null, 0),
+       ('a7000000-0000-0000-0000-000000000005', '9b2a7c14-3d5e-4f60-8a91-2c3d4e5f6a7b', '2506', 'NAMESPACE-2507', 'FIRST_LINE_SUPPORT',
+        'Samtal', 'Kunden ringde om sin faktura.', null, '2026-01-01 10:00:00.000', 'fro01lin', null, null, 0);
+
+INSERT INTO note_participant(note_id, participant_order, name, organization_name, external_id_type, external_id, role)
+VALUES ('a7000000-0000-0000-0000-000000000001', 1, 'Lo Svensson', null, null, null, null),
+       ('a7000000-0000-0000-0000-000000000001', 0, 'Kim Andersson', 'Miljökontoret', 'EMPLOYEE_ID', 'kim01and', 'Inspektör'),
+       ('a7000000-0000-0000-0000-000000000002', 0, 'Sam Berg', 'Miljökontoret', null, null, null);
+
+-- -----------------------------------
 -- An attachment of its own for the cascade tests.
 --
 -- The attachments seeded for NAMESPACE-1 share their data rows with communications, and removing one of those takes

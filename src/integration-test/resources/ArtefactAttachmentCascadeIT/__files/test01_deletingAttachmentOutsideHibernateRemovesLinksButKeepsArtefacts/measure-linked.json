@@ -1,0 +1,23 @@
+{
+	"attachments": [
+		{
+			"fileName": "yttrande.txt",
+			"fileSize": 3,
+			"id": "a5000000-0000-0000-0000-000000000001",
+			"mimeType": "text/plain",
+			"purpose": {
+				"displayName": "Underlag",
+				"id": "f6000000-0000-0000-0000-000000000001",
+				"name": "SUPPORTING"
+			},
+			"sequenceNumber": 1
+		}
+	],
+	"created": "2024-01-10T12:00:00+01:00",
+	"createdBy": "joe01doe",
+	"id": "ee000000-0000-0000-0000-000000000200",
+	"status": "ACTIVE",
+	"title": "Tillsynsbesök",
+	"type": "MEASURE-1",
+	"version": 0
+}

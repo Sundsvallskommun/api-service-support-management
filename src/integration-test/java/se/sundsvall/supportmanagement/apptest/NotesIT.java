@@ -1,0 +1,541 @@
+package se.sundsvall.supportmanagement.apptest;
+
+import java.util.List;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlMergeMode;
+import se.sundsvall.dept44.test.AbstractAppTest;
+import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
+import se.sundsvall.supportmanagement.Application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.ETAG;
+import static org.springframework.http.HttpHeaders.IF_MATCH;
+import static org.springframework.http.HttpHeaders.LOCATION;
+import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.NO_CONTENT;
+import static org.springframework.http.HttpStatus.OK;
+import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
+import static org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE;
+import static se.sundsvall.supportmanagement.Constants.SENT_BY_HEADER;
+
+/**
+ * Errand notes stored in SupportManagement, IT tests.
+ */
+@WireMockAppTestSuite(files = "classpath:/NotesIT/", classes = Application.class)
+@ExtendWith(OutputCaptureExtension.class)
+@Sql({
+	"/db/scripts/truncate.sql",
+	"/db/scripts/testdata-it.sql"
+})
+@SqlMergeMode(MERGE)
+class NotesIT extends AbstractAppTest {
+
+	private static final String MUNICIPALITY_ID = "2281";
+	private static final String NAMESPACE = "NAMESPACE-ARTEFACT";
+	private static final String ERRAND_ID = "a0000000-0000-0000-0000-000000000001";
+	private static final String OTHER_ERRAND_ID = "a0000000-0000-0000-0000-000000000002";
+	private static final String NOTE_1 = "a7000000-0000-0000-0000-000000000001";
+	private static final String NOTE_2 = "a7000000-0000-0000-0000-000000000002";
+	private static final String NOTE_3 = "a7000000-0000-0000-0000-000000000003";
+	private static final String NOTE_OF_OTHER_ERRAND = "a7000000-0000-0000-0000-000000000006";
+
+	private static final String ERRAND_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + ERRAND_ID;
+	private static final String PATH = ERRAND_PATH + "/errand-notes";
+	private static final String RESOURCE_CONTROLLED_PATH = "/2506/NAMESPACE-2507/errands/9b2a7c14-3d5e-4f60-8a91-2c3d4e5f6a7b/errand-notes";
+	private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+	private static final String REQUEST_FILE = "request.json";
+	private static final String RESPONSE_FILE = "response.json";
+	private static final String NOTE_RESPONSE_FILE = "note.json";
+	private static final String REVISIONS_RESPONSE_FILE = "revisions.json";
+	private static final String CALLER = "jane02doe; type=adAccount";
+
+	private static final String OTHER_ERRAND = """
+		INSERT INTO errand(municipality_id, id, namespace, priority, status, title, type, created, errand_number, business_related, touched)
+		VALUES ('2281', 'a0000000-0000-0000-0000-000000000002', 'NAMESPACE-ARTEFACT', 'LOW', 'STATUS-1', 'Ett annat ärende', 'TYPE-1',
+		        '2024-01-10 12:00:00.000', 'AR-24010002', false, '2024-01-10 12:00:00.000');
+		""";
+	private static final String NOTE_ON_OTHER_ERRAND = """
+		INSERT INTO note(id, errand_id, municipality_id, namespace, role, subject, body, created, created_by, version)
+		VALUES ('a7000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000002', '2281', 'NAMESPACE-ARTEFACT', 'FIRST_LINE_SUPPORT',
+		        'Samtal', 'Ett samtal om det andra ärendet.', '2026-01-01 10:00:00.000', 'joe01doe', 0);
+		""";
+	private static final String SOFT_DELETED = "update errand set deleted = '2026-01-05 10:00:00.000', deleted_by = 'joe01doe' where id = '" + ERRAND_ID + "';";
+
+	private static final String LOGGED_BODY = "Sökanden berättade i förtroende om sin sjukdom.";
+	private static final String LOGGED_NAME = "Robin Nyberg";
+	private static final String LOGGED_EXTERNAL_ID = "rob07nyb";
+	private static final Pattern MASKED_BODY = Pattern.compile("\\\\?\"body\\\\?\"\\s*:\\s*\\\\?\"\\[masked]\\\\?\"");
+	private static final Pattern MASKED_NAME = Pattern.compile("\\\\?\"name\\\\?\"\\s*:\\s*\\\\?\"\\[masked]\\\\?\"");
+	private static final Pattern MASKED_EXTERNAL_ID = Pattern.compile("\\\\?\"externalId\\\\?\"\\s*:\\s*\\\\?\"\\[masked]\\\\?\"");
+
+	private static String notePath(final String noteId) {
+		return PATH + "/" + noteId;
+	}
+
+	/**
+	 * The note is created by the caller named in the header, and the read-only fields the request carries are left out of
+	 * it.
+	 */
+	@Test
+	void test01_createNote() {
+		final var headers = setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.withExpectedResponseHeader(LOCATION, List.of(PATH + "/" + UUID_PATTERN))
+			.sendRequest()
+			.getResponseHeaders();
+
+		setupCall()
+			.withServicePath(headers.getLocation().getPath())
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("0"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The participants are read in their order.
+	 */
+	@Test
+	void test02_readNote() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("0"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Newest first, and the two notes created at the same moment in the order of their ids. The note of the other errand
+	 * of the namespace is not among them.
+	 */
+	@Test
+	@Sql(statements = {
+		OTHER_ERRAND, NOTE_ON_OTHER_ERRAND
+	})
+	void test03_findNotes() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test04_findNotesPaged() {
+		setupCall()
+			.withServicePath(PATH + "?page=2&limit=2")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test05_findNotesByRole() {
+		setupCall()
+			.withServicePath(PATH + "?role=FIRST_LINE_SUPPORT")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test06_findNotesByCategory() {
+		setupCall()
+			.withServicePath(PATH + "?category=MEETING")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The fields sent replace the stored ones, the participants as a whole, and the fields left out keep their values.
+	 */
+	@Test
+	void test07_updateNote() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"0\"")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * An empty list of participants removes them all. A patch without If-Match is not checked against the version.
+	 */
+	@Test
+	void test08_updateNoteRemovingTheParticipants() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * A patch carrying the values the note already holds leaves its version, modified time and modifier as they were.
+	 */
+	@Test
+	void test09_updateNoteWithoutChanges() {
+		setupCall()
+			.withServicePath(notePath(NOTE_2))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"2\"")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("2"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_2))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("2"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test10_updateNoteWithStaleIfMatch() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"7\"")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(PRECONDITION_FAILED)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("0"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(NOTE_RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test11_deleteNote() {
+		setupCall()
+			.withServicePath(notePath(NOTE_3))
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"0\"")
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_3))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test12_createNoteWithoutCaller() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(BAD_REQUEST)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test13_createNoteWithCategoryTheNamespaceHasNotRegistered() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(BAD_REQUEST)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * A note is reached through its own errand only, also within the namespace.
+	 */
+	@Test
+	@Sql(statements = {
+		OTHER_ERRAND, NOTE_ON_OTHER_ERRAND
+	})
+	void test14_readNoteThroughAnotherErrand() {
+		setupCall()
+			.withServicePath(notePath(NOTE_OF_OTHER_ERRAND))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath("/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + OTHER_ERRAND_ID + "/errand-notes/" + NOTE_OF_OTHER_ERRAND)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	@Sql(statements = SOFT_DELETED)
+	void test15_readNoteOfSoftDeletedErrand() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	@Sql(statements = SOFT_DELETED)
+	void test16_createNoteOnSoftDeletedErrand() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Creating, changing and deleting notes leaves the errand as it was: neither its version nor a revision of it moves.
+	 */
+	@Test
+	void test17_notesLeaveTheErrandAlone() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_3))
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(ERRAND_PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("0"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(ERRAND_PATH + "/revisions")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(REVISIONS_RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The text of a note and the names and external ids of its participants are masked in the payload log, in the request
+	 * and in the response alike.
+	 */
+	@Test
+	void test18_theContentOfANoteIsNeverLogged(final CapturedOutput output) {
+		final var headers = setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest()
+			.getResponseHeaders();
+
+		setupCall()
+			.withServicePath(headers.getLocation().getPath())
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+
+		assertThat(output.getAll())
+			.doesNotContain(LOGGED_BODY)
+			.doesNotContain(LOGGED_NAME)
+			.doesNotContain(LOGGED_EXTERNAL_ID);
+		assertThat(MASKED_BODY.matcher(output.getAll()).results().count()).as("the text of the request and of the response, masked").isGreaterThanOrEqualTo(2);
+		assertThat(MASKED_NAME.matcher(output.getAll()).results().count()).as("the name of the request and of the response, masked").isGreaterThanOrEqualTo(2);
+		assertThat(MASKED_EXTERNAL_ID.matcher(output.getAll()).results().count()).as("the external id of the request and of the response, masked").isGreaterThanOrEqualTo(2);
+	}
+
+	/**
+	 * A user whose labels reach the errand at read and whom the access mapper grants the notes at read reads them.
+	 */
+	@Test
+	void test19_readWithNoteGrantAtRead() {
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH)
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "notr01ead; type=adAccount")
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The same grants do not reach the writing of a note, and the notes are left as they were.
+	 */
+	@Test
+	void test20_writeWithNoteGrantAtRead() {
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, "notr02ead; type=adAccount")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(FORBIDDEN)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH)
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "notr02ead; type=adAccount")
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(NOTE_RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * A grant of the notes at read/write carries the write, though the labels reach the errand at read only.
+	 */
+	@Test
+	void test21_writeWithNoteGrantAtReadWrite() {
+		final var headers = setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, "notrw01; type=adAccount")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.withExpectedResponseHeader(LOCATION, List.of(RESOURCE_CONTROLLED_PATH + "/" + UUID_PATTERN))
+			.sendRequest()
+			.getResponseHeaders();
+
+		setupCall()
+			.withServicePath(headers.getLocation().getPath())
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "notrw01; type=adAccount")
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Reaching the errand does not reach its notes: without a grant of the notes they are not read.
+	 */
+	@Test
+	void test22_readWithoutNoteGrant() {
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH)
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "errr01ead; type=adAccount")
+			.withExpectedResponseStatus(FORBIDDEN)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * An empty category removes the category of the note, and the other fields keep their values.
+	 */
+	@Test
+	void test23_updateNoteRemovingTheCategory() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withHeader(IF_MATCH, "\"0\"")
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+}

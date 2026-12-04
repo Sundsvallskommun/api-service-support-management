@@ -1,0 +1,53 @@
+{
+	"appealable": true,
+	"attachments": [],
+	"created": "2024-01-10T12:00:00+01:00",
+	"createdBy": "joe01doe",
+	"decidedAt": "2024-02-01T10:12:00+01:00",
+	"decidedBy": "joe01doe",
+	"decidedByRole": "DELEGATE",
+	"delegationReference": "3.2.1",
+	"id": "f4000000-0000-0000-0000-000000000001",
+	"investigationId": "f2000000-0000-0000-0000-000000000001",
+	"justification": "Sökanden uppfyller kraven på lämplighet.",
+	"legalBasis": "8 kap. 12 § alkohollagen",
+	"method": "MANUAL",
+	"outcome": "APPROVAL",
+	"parameters": [
+		{
+			"key": "maxGuests",
+			"values": [
+				"120"
+			]
+		},
+		{
+			"displayName": "Serveringsyta",
+			"group": "lokal",
+			"key": "servingArea",
+			"values": [
+				"inomhus",
+				"uteservering"
+			]
+		}
+	],
+	"status": "COMPLETED",
+	"terms": [
+		{
+			"category": "serveringstid",
+			"id": "f5000000-0000-0000-0000-000000000001",
+			"sortOrder": 1,
+			"text": "Servering får ske mellan 11.00 och 01.00."
+		},
+		{
+			"category": "brandskydd",
+			"id": "f5000000-0000-0000-0000-000000000002",
+			"sortOrder": 2,
+			"text": "Högst 120 gäster får vistas i lokalen samtidigt."
+		}
+	],
+	"title": "Beslut om serveringstillstånd",
+	"type": "PERMIT",
+	"validFrom": "2024-03-01",
+	"validTo": "2025-02-28",
+	"version": 0
+}

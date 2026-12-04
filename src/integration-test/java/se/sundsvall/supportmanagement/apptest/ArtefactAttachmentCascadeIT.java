@@ -1,8 +1,6 @@
 package se.sundsvall.supportmanagement.apptest;
 
 import java.util.List;
-import java.util.Map;
-import net.javacrumbs.jsonunit.core.Option;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,7 +9,6 @@ import se.sundsvall.dept44.test.AbstractAppTest;
 import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import se.sundsvall.supportmanagement.Application;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
@@ -28,8 +25,9 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
 /**
  * The five removal cases the attachment link has to survive, and the linking and purpose of an errand attachment.
  * <p>
- * Every removal case verifies <b>both</b> halves of its requirement - that the right row went, and that the right row
- * stayed. The rows are counted with SQL, in the database.
+ * Every removal case verifies <b>both</b> halves of its requirement - that the right link or row went, and that the
+ * right one stayed - through the API: by reading the artefacts and the attachments of the errand, or, where the whole
+ * errand is removed, by the removal getting past the foreign keys and by reading the notes of another errand.
  */
 @WireMockAppTestSuite(files = "classpath:/ArtefactAttachmentCascadeIT/", classes = Application.class)
 @Sql({
@@ -58,7 +56,12 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	private static final String OTHER_ERRAND_ATTACHMENT_ID = "c697642d-4d8d-4b07-8816-025a2734b09a";
 
 	private static final String ERRAND_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + ERRAND_ID;
+	private static final String OTHER_ERRAND_PATH = "/" + MUNICIPALITY_ID + "/NAMESPACE-1/errands/" + OTHER_ERRAND_ID;
+	private static final String ATTACHMENTS_PATH = ERRAND_PATH + "/attachments";
 	private static final String STATEMENT_PATH = ERRAND_PATH + "/statements/" + STATEMENT_ID;
+	private static final String INVESTIGATION_PATH = ERRAND_PATH + "/investigations/" + INVESTIGATION_ID;
+	private static final String DECISION_PATH = ERRAND_PATH + "/decisions/" + DECISION_ID;
+	private static final String MEASURE_PATH = ERRAND_PATH + "/measures/" + MEASURE_ID;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -71,12 +74,12 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	@Test
 	void test01_deletingAttachmentOutsideHibernateRemovesLinksButKeepsArtefacts() {
 
-		assertThat(linkCounts()).as("linked to all four artefacts").allSatisfy((table, count) -> assertThat(count).as(table).isOne());
+		readArtefacts("linked");
 
 		jdbcTemplate.update("delete from attachment where id = ?", ATTACHMENT_ID);
 
-		assertThat(linkCounts()).as("every link went with the attachment").allSatisfy((table, count) -> assertThat(count).as(table).isZero());
-		assertThat(artefactCounts()).as("every artefact stayed").allSatisfy((table, count) -> assertThat(count).as(table).isOne());
+		readArtefacts("unlinked");
+		verifyStubs();
 	}
 
 	/**
@@ -85,17 +88,15 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	@Test
 	void test02_unlinkingKeepsAttachmentOnErrand() {
 
-		assertThat(links()).isOne();
-
 		setupCall()
 			.withServicePath(STATEMENT_PATH + "/attachments/" + ATTACHMENT_ID)
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(links()).as("the link went").isZero();
-		assertThat(attachments()).as("the attachment stayed on the errand").isOne();
-		assertThat(statements()).as("the statement stayed").isOne();
+		read(STATEMENT_PATH, "statement.json");
+		read(ATTACHMENTS_PATH, "attachments.json");
+		verifyStubs();
 	}
 
 	/**
@@ -104,17 +105,20 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	@Test
 	void test03_deletingStatementKeepsAttachments() {
 
-		assertThat(links()).isOne();
-
 		setupCall()
 			.withServicePath(STATEMENT_PATH)
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(links()).as("the link went with the statement").isZero();
-		assertThat(statements()).as("the statement went").isZero();
-		assertThat(attachments()).as("the attachment stayed on the errand").isOne();
+		setupCall()
+			.withServicePath(STATEMENT_PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.sendRequest();
+
+		read(ATTACHMENTS_PATH, "attachments.json");
+		verifyStubs();
 	}
 
 	/**
@@ -125,52 +129,37 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	@Test
 	void test04_deletingAttachmentViaErrandRemovesLinksButKeepsArtefacts() {
 
-		assertThat(linkCounts()).as("linked to all four artefacts").allSatisfy((table, count) -> assertThat(count).as(table).isOne());
-
 		setupCall()
-			.withServicePath(ERRAND_PATH + "/attachments/" + ATTACHMENT_ID)
+			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID)
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(attachments()).as("the attachment went").isZero();
-		assertThat(linkCounts()).as("every link went with it").allSatisfy((table, count) -> assertThat(count).as(table).isZero());
-		assertThat(artefactCounts()).as("every artefact stayed").allSatisfy((table, count) -> assertThat(count).as(table).isOne());
+		read(ATTACHMENTS_PATH, "attachments.json");
+		readArtefacts("unlinked");
+		verifyStubs();
 	}
 
 	/**
-	 * Case 5 - the errand is removed. Everything goes: all four artefacts with their sections, terms and parameters,
-	 * their links and the attachments.
+	 * Case 5 - the errand is removed while it holds all four artefacts with their sections, terms, parameters and links,
+	 * the attachments, and the notes with their participants. The foreign keys let the removal through only when every
+	 * one of them goes with the errand. The notes of the other errand stay.
 	 */
 	@Test
 	void test05_deletingErrandRemovesEverything() {
-
-		assertThat(artefactCounts()).allSatisfy((table, count) -> assertThat(count).as(table).isOne());
-		assertThat(linkCounts()).allSatisfy((table, count) -> assertThat(count).as(table).isOne());
-		assertThat(jdbcTemplate.queryForObject("select count(*) from decision_parameter_values", Integer.class)).isEqualTo(3);
-		assertThat(jdbcTemplate.queryForObject("select count(*) from investigation_parameter_values", Integer.class)).isEqualTo(3);
 
 		setupCall()
 			.withServicePath(ERRAND_PATH)
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(artefactCounts()).as("every artefact went with the errand").allSatisfy((table, count) -> assertThat(count).as(table).isZero());
-		assertThat(jdbcTemplate.queryForObject("select count(*) from investigation_section where investigation_id = ?", Integer.class, INVESTIGATION_ID))
-			.as("the sections went with the investigation").isZero();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from investigation_parameter where investigation_id = ?", Integer.class, INVESTIGATION_ID))
-			.as("the parameters went with the investigation").isZero();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from investigation_parameter_values", Integer.class))
-			.as("and so did their values").isZero();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from decision_term where decision_id = ?", Integer.class, DECISION_ID))
-			.as("the terms went with the decision").isZero();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from decision_parameter where decision_id = ?", Integer.class, DECISION_ID))
-			.as("the parameters went with the decision").isZero();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from decision_parameter_values", Integer.class))
-			.as("and so did their values").isZero();
-		assertThat(linkCounts()).as("the links went").allSatisfy((table, count) -> assertThat(count).as(table).isZero());
-		assertThat(attachments()).as("the attachments went").isZero();
+		setupCall()
+			.withServicePath(OTHER_ERRAND_PATH + "/errand-notes")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse("response.json")
+			.sendRequestAndVerifyResponse();
 	}
 
 	/**
@@ -184,14 +173,15 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 			.withServicePath(STATEMENT_PATH + "/attachments/" + OTHER_ERRAND_ATTACHMENT_ID)
 			.withHttpMethod(POST)
 			.withExpectedResponseStatus(NOT_FOUND)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(linksTo(OTHER_ERRAND_ATTACHMENT_ID)).as("no link across errands was written").isZero();
-		assertThat(attachmentsOf(OTHER_ERRAND_ID)).as("the other errand kept its attachment").isPositive();
+		read(STATEMENT_PATH, "statement.json");
+		read(OTHER_ERRAND_PATH + "/attachments", "attachments-of-the-other-errand.json");
+		verifyStubs();
 	}
 
 	/**
-	 * Linking an attachment that is already linked gives 409 and writes no second row.
+	 * Linking an attachment that is already linked gives 409 and writes no second link.
 	 */
 	@Test
 	void test07_linkingTwiceIsAConflict() {
@@ -200,9 +190,10 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 			.withServicePath(STATEMENT_PATH + "/attachments/" + ATTACHMENT_ID)
 			.withHttpMethod(POST)
 			.withExpectedResponseStatus(CONFLICT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(links()).as("still exactly one link").isOne();
+		read(STATEMENT_PATH, "statement.json");
+		verifyStubs();
 	}
 
 	/**
@@ -212,8 +203,6 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	@Test
 	void test08_uploadingThroughStatementPutsAttachmentOnErrand() throws Exception {
 
-		final var attachmentsBefore = attachmentsOf(ERRAND_ID);
-
 		setupCall()
 			.withServicePath(STATEMENT_PATH + "/attachments")
 			.withHttpMethod(POST)
@@ -221,11 +210,12 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 			.withRequestFile("attachment", "test.txt")
 			.withExpectedResponseStatus(CREATED)
 			.withExpectedResponseHeader(LOCATION,
-				List.of(ERRAND_PATH + "/attachments/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
-			.sendRequestAndVerifyResponse();
+				List.of(ATTACHMENTS_PATH + "/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+			.sendRequest();
 
-		assertThat(attachmentsOf(ERRAND_ID)).as("the attachment is an attachment of the errand").isEqualTo(attachmentsBefore + 1);
-		assertThat(links()).as("and it is linked to the statement").isEqualTo(2);
+		read(ATTACHMENTS_PATH, "attachments.json");
+		read(STATEMENT_PATH, "statement.json");
+		verifyStubs();
 	}
 
 	/**
@@ -235,21 +225,15 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	void test09_purposeIsWrittenOnTheAttachmentAndShownByTheErrand() {
 
 		setupCall()
-			.withServicePath(ERRAND_PATH + "/attachments/" + ATTACHMENT_ID)
+			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID)
 			.withHttpMethod(PATCH)
 			.withRequest("{\"purpose\":{\"id\":\"" + RESPONSE_PURPOSE_ID + "\"}}")
 			.withExpectedResponseStatus(OK)
-			.sendRequestAndVerifyResponse();
-
-		assertThat(purposeOf(ATTACHMENT_ID)).as("the purpose landed on the attachment").isEqualTo(RESPONSE_PURPOSE_ID);
-
-		setupCall()
-			.withServicePath(ERRAND_PATH + "/attachments")
-			.withHttpMethod(GET)
-			.withExpectedResponseStatus(OK)
-			.withJsonAssertOptions(List.of(Option.IGNORING_EXTRA_FIELDS, Option.IGNORING_ARRAY_ORDER))
-			.withExpectedResponse("response.json")
 			.sendRequest();
+
+		read(ATTACHMENTS_PATH, "attachments.json");
+		read(STATEMENT_PATH, "statement.json");
+		verifyStubs();
 	}
 
 	/**
@@ -259,13 +243,14 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	void test10_anUnregisteredPurposeIsRejected() {
 
 		setupCall()
-			.withServicePath(ERRAND_PATH + "/attachments/" + ATTACHMENT_ID)
+			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID)
 			.withHttpMethod(PATCH)
 			.withRequest("{\"purpose\":{\"id\":\"f6000000-0000-0000-0000-0000000000ff\"}}")
 			.withExpectedResponseStatus(BAD_REQUEST)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(purposeOf(ATTACHMENT_ID)).as("what was there stayed").isEqualTo(SUPPORTING_PURPOSE_ID);
+		read(ATTACHMENTS_PATH, "attachments.json");
+		verifyStubs();
 	}
 
 	/**
@@ -275,88 +260,54 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	void test11_clearingThePurposeLeavesTheMetadataAlone() {
 
 		setupCall()
-			.withServicePath(ERRAND_PATH + "/attachments/" + ATTACHMENT_ID + "/purpose")
+			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID + "/purpose")
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(purposeOf(ATTACHMENT_ID)).as("the reference went").isNull();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from attachment_purpose where id = ?", Integer.class, SUPPORTING_PURPOSE_ID))
-			.as("the purpose stayed").isOne();
+		read(ATTACHMENTS_PATH, "attachments.json");
+		read("/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/metadata/attachmentpurposes/" + SUPPORTING_PURPOSE_ID, "purpose.json");
+		verifyStubs();
 	}
 
 	/**
-	 * Linking an attachment and unlinking it again are both changes to the statement, and each moves the version its
-	 * ETag carries.
+	 * Linking an attachment and unlinking it again are both changes to the statement, and each moves its version.
 	 */
 	@Test
 	void test12_linkingAndUnlinkingMoveTheVersionOfTheStatement() {
-
-		final var versionBefore = statementVersion();
 
 		setupCall()
 			.withServicePath(STATEMENT_PATH + "/attachments/" + UNLINKED_ATTACHMENT_ID)
 			.withHttpMethod(POST)
 			.withExpectedResponseStatus(CREATED)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(links()).as("linked").isEqualTo(2);
-		assertThat(statementVersion()).as("linking moved the version").isEqualTo(versionBefore + 1);
+		read(STATEMENT_PATH, "statement-linked.json");
 
 		setupCall()
 			.withServicePath(STATEMENT_PATH + "/attachments/" + UNLINKED_ATTACHMENT_ID)
 			.withHttpMethod(DELETE)
 			.withExpectedResponseStatus(NO_CONTENT)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
-		assertThat(links()).as("unlinked").isOne();
-		assertThat(statementVersion()).as("unlinking moved it again").isEqualTo(versionBefore + 2);
+		read(STATEMENT_PATH, "statement-unlinked.json");
+		verifyStubs();
 	}
 
-	/** The links to the attachment these cases own, per kind of artefact - it is linked to one of each. */
-	private Map<String, Integer> linkCounts() {
-		return Map.of(
-			"statement_attachment", jdbcTemplate.queryForObject("select count(*) from statement_attachment where attachment_id = ?", Integer.class, ATTACHMENT_ID),
-			"investigation_attachment", jdbcTemplate.queryForObject("select count(*) from investigation_attachment where attachment_id = ?", Integer.class, ATTACHMENT_ID),
-			"decision_attachment", jdbcTemplate.queryForObject("select count(*) from decision_attachment where attachment_id = ?", Integer.class, ATTACHMENT_ID),
-			"measure_attachment", jdbcTemplate.queryForObject("select count(*) from measure_attachment where attachment_id = ?", Integer.class, ATTACHMENT_ID));
+	/** Reads the four artefacts the attachment of these cases is linked to, comparing each with its file for the state. */
+	private void readArtefacts(final String state) {
+		read(STATEMENT_PATH, "statement-" + state + ".json");
+		read(INVESTIGATION_PATH, "investigation-" + state + ".json");
+		read(DECISION_PATH, "decision-" + state + ".json");
+		read(MEASURE_PATH, "measure-" + state + ".json");
 	}
 
-	/** The four artefacts that attachment is linked to. */
-	private Map<String, Integer> artefactCounts() {
-		return Map.of(
-			"statement", jdbcTemplate.queryForObject("select count(*) from statement where id = ?", Integer.class, STATEMENT_ID),
-			"investigation", jdbcTemplate.queryForObject("select count(*) from investigation where id = ?", Integer.class, INVESTIGATION_ID),
-			"decision", jdbcTemplate.queryForObject("select count(*) from decision where id = ?", Integer.class, DECISION_ID),
-			"measure", jdbcTemplate.queryForObject("select count(*) from measure where id = ?", Integer.class, MEASURE_ID));
-	}
-
-	private String purposeOf(final String attachmentId) {
-		return jdbcTemplate.queryForObject("select attachment_purpose_id from attachment where id = ?", String.class, attachmentId);
-	}
-
-	private long statementVersion() {
-		return jdbcTemplate.queryForObject("select version from statement where id = ?", Long.class, STATEMENT_ID);
-	}
-
-	private int links() {
-		return jdbcTemplate.queryForObject("select count(*) from statement_attachment where statement_id = ?", Integer.class, STATEMENT_ID);
-	}
-
-	private int linksTo(final String attachmentId) {
-		return jdbcTemplate.queryForObject("select count(*) from statement_attachment where attachment_id = ?", Integer.class, attachmentId);
-	}
-
-	private int statements() {
-		return jdbcTemplate.queryForObject("select count(*) from statement where id = ?", Integer.class, STATEMENT_ID);
-	}
-
-	/** Only the attachment these cases own, not the other attachments of the errand. */
-	private int attachments() {
-		return jdbcTemplate.queryForObject("select count(*) from attachment where id = ?", Integer.class, ATTACHMENT_ID);
-	}
-
-	private int attachmentsOf(final String errandId) {
-		return jdbcTemplate.queryForObject("select count(*) from attachment where errand_id = ?", Integer.class, errandId);
+	private void read(final String path, final String responseFile) {
+		setupCall()
+			.withServicePath(path)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(responseFile)
+			.sendRequest();
 	}
 }

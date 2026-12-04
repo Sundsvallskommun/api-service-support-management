@@ -1,0 +1,575 @@
+package se.sundsvall.supportmanagement.service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.dept44.problem.ThrowableProblem;
+import se.sundsvall.dept44.support.Identifier;
+import se.sundsvall.supportmanagement.api.model.note.FindNotesRequest;
+import se.sundsvall.supportmanagement.api.model.note.Note;
+import se.sundsvall.supportmanagement.api.model.note.NoteParticipant;
+import se.sundsvall.supportmanagement.integration.db.NoteRepository;
+import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
+import se.sundsvall.supportmanagement.model.enums.ProtectedResource;
+
+import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.LR;
+import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.RW;
+import static java.time.OffsetDateTime.now;
+import static java.time.temporal.ChronoUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
+import static se.sundsvall.dept44.support.Identifier.Type.AD_ACCOUNT;
+import static se.sundsvall.supportmanagement.integration.db.NoteRepository.NEWEST_FIRST;
+
+@ExtendWith(MockitoExtension.class)
+class NoteServiceTest {
+
+	private static final String NAMESPACE = "namespace";
+	private static final String MUNICIPALITY_ID = "2281";
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
+	private static final String NOTE_ID = "5f79a808-0ef3-4985-99b9-b12f23e202a7";
+	private static final String IF_MATCH = "\"3\"";
+	private static final String USER = "jo12doe";
+	private static final String MISSING_CALLER = "A note can only be written by a caller named in the 'X-Sent-By' header";
+
+	@Mock
+	private NoteRepository noteRepositoryMock;
+
+	@Mock
+	private NoteValidator noteValidatorMock;
+
+	@Mock
+	private AccessControlService accessControlServiceMock;
+
+	@Captor
+	private ArgumentCaptor<NoteEntity> noteEntityCaptor;
+
+	@Captor
+	private ArgumentCaptor<Pageable> pageableCaptor;
+
+	@InjectMocks
+	private NoteService service;
+
+	@BeforeEach
+	@AfterEach
+	void clearIdentifier() {
+		Identifier.remove();
+	}
+
+	private static void callerIs(final String value) {
+		Identifier.set(Identifier.create().withType(AD_ACCOUNT).withValue(value));
+	}
+
+	private static NoteEntity storedNote() {
+		return NoteEntity.create()
+			.withId(NOTE_ID)
+			.withNamespace(NAMESPACE)
+			.withMunicipalityId(MUNICIPALITY_ID)
+			.withRole("FIRST_LINE_SUPPORT")
+			.withSubject("subject")
+			.withBody("body")
+			.withCategory("MEETING")
+			.withParticipants(new ArrayList<>(List.of(NoteParticipantEmbeddable.create().withName("Kim"))))
+			.withCreatedBy("creator")
+			.withVersion(3L);
+	}
+
+	private NoteEntity mockNote() {
+		final var entity = storedNote();
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.of(entity));
+		return entity;
+	}
+
+	private ErrandEntity mockErrand() {
+		final var errandEntity = ErrandEntity.create().withId(ERRAND_ID);
+		when(accessControlServiceMock.getErrand(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyBoolean(), any(), any())).thenReturn(errandEntity);
+		return errandEntity;
+	}
+
+	@Test
+	void createNote() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		final var note = Note.create()
+			.withRole("FIRST_LINE_SUPPORT")
+			.withSubject("subject")
+			.withBody("body")
+			.withCategory("PHONE_CALL")
+			.withParticipants(List.of(NoteParticipant.create().withName("Kim")));
+		when(noteRepositoryMock.save(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withId(NOTE_ID));
+
+		// Act
+		final var result = service.createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, note);
+
+		// Assert
+		assertThat(result).isEqualTo(NOTE_ID);
+
+		final var inOrder = inOrder(accessControlServiceMock, noteValidatorMock, noteRepositoryMock);
+		inOrder.verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		inOrder.verify(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "PHONE_CALL");
+		inOrder.verify(noteRepositoryMock).save(noteEntityCaptor.capture());
+		assertThat(noteEntityCaptor.getValue()).satisfies(saved -> {
+			assertThat(saved.getErrandEntity()).isSameAs(errandEntity);
+			assertThat(saved.getNamespace()).isEqualTo(NAMESPACE);
+			assertThat(saved.getMunicipalityId()).isEqualTo(MUNICIPALITY_ID);
+			assertThat(saved.getCreatedBy()).isEqualTo(USER);
+			assertThat(saved.getModifiedBy()).isNull();
+			assertThat(saved.getRole()).isEqualTo("FIRST_LINE_SUPPORT");
+			assertThat(saved.getCategory()).isEqualTo("PHONE_CALL");
+			assertThat(saved.getParticipants()).containsExactly(NoteParticipantEmbeddable.create().withName("Kim"));
+		});
+	}
+
+	/**
+	 * A write that names no caller is refused before the errand is so much as read.
+	 */
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = " ")
+	void createNoteWithoutCaller(final String caller) {
+
+		// Arrange
+		if (caller != null) {
+			callerIs(caller);
+		}
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, Note.create()));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(problem.getDetail()).isEqualTo(MISSING_CALLER);
+		verifyNoInteractions(accessControlServiceMock, noteValidatorMock, noteRepositoryMock);
+	}
+
+	@Test
+	void createNoteWithACategoryTheNamespaceHasNotRegistered() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		doThrow(Problem.valueOf(BAD_REQUEST, "not a valid note category")).when(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "UNKNOWN");
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, Note.create().withCategory("UNKNOWN")));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		verifyNoInteractions(noteRepositoryMock);
+	}
+
+	/**
+	 * A read asks whether the errand may be read and nothing more. It neither locks the errand nor needs a caller.
+	 */
+	@Test
+	void readNote() {
+
+		// Arrange
+		mockNote();
+
+		// Act
+		final var result = service.readNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID);
+
+		// Assert
+		assertThat(result.getId()).isEqualTo(NOTE_ID);
+		assertThat(result.getVersion()).isEqualTo(3L);
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.NOTE, LR);
+		verifyNoMoreInteractions(accessControlServiceMock);
+	}
+
+	@Test
+	void readNoteThatIsNotFound() {
+
+		// Arrange
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.empty());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.readNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(problem.getDetail()).isEqualTo("A note with id '%s' could not be found in errand with id '%s'".formatted(NOTE_ID, ERRAND_ID));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void findNotes() {
+
+		// Arrange
+		final var request = FindNotesRequest.create().withPage(2).withLimit(10).withRole("FIRST_LINE_SUPPORT");
+		when(noteRepositoryMock.findAll(any(Specification.class), any(Pageable.class)))
+			.thenAnswer(invocation -> new PageImpl<>(List.of(storedNote()), invocation.getArgument(1), 11));
+
+		// Act
+		final var result = service.findNotes(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request);
+
+		// Assert
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.NOTE, LR);
+		verify(noteRepositoryMock).findAll(any(Specification.class), pageableCaptor.capture());
+		assertThat(pageableCaptor.getValue()).satisfies(pageable -> {
+			assertThat(pageable.getPageNumber()).as("pages are counted from 1 in the API and from 0 in Spring Data").isOne();
+			assertThat(pageable.getPageSize()).isEqualTo(10);
+			assertThat(pageable.getSort()).isEqualTo(NEWEST_FIRST);
+		});
+		assertThat(result.getNotes()).extracting(Note::getId).containsExactly(NOTE_ID);
+	}
+
+	/**
+	 * A page whose offset does not fit an int is answered with no notes and the number of notes there are, without asking
+	 * the database for the page.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void findNotesOnAPageTooFarOutToAskFor() {
+
+		// Arrange
+		final var request = FindNotesRequest.create().withPage(Integer.MAX_VALUE).withLimit(1000);
+		when(noteRepositoryMock.count(any(Specification.class))).thenReturn(3L);
+
+		// Act
+		final var result = service.findNotes(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request);
+
+		// Assert
+		verify(noteRepositoryMock, never()).findAll(any(Specification.class), any(Pageable.class));
+		assertThat(result.getNotes()).isEmpty();
+		assertThat(result.getMetaData()).satisfies(metaData -> {
+			assertThat(metaData.getPage()).isEqualTo(Integer.MAX_VALUE);
+			assertThat(metaData.getLimit()).isEqualTo(1000);
+			assertThat(metaData.getCount()).isZero();
+			assertThat(metaData.getTotalRecords()).isEqualTo(3);
+			assertThat(metaData.getTotalPages()).isOne();
+		});
+	}
+
+	/**
+	 * The largest page whose offset still fits an int is asked of the database.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void findNotesOnTheLastPageThatCanBeAskedFor() {
+
+		// Arrange
+		final var request = FindNotesRequest.create().withPage((Integer.MAX_VALUE / 1000) + 1).withLimit(1000);
+		when(noteRepositoryMock.findAll(any(Specification.class), any(Pageable.class)))
+			.thenAnswer(invocation -> new PageImpl<NoteEntity>(List.of(), invocation.getArgument(1), 3));
+
+		// Act
+		service.findNotes(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, request);
+
+		// Assert
+		verify(noteRepositoryMock).findAll(any(Specification.class), pageableCaptor.capture());
+		assertThat(pageableCaptor.getValue().getOffset()).isLessThanOrEqualTo(Integer.MAX_VALUE);
+		verify(noteRepositoryMock, never()).count(any(Specification.class));
+	}
+
+	@Test
+	void updateNote() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withVersion(4L));
+
+		// Act
+		final var result = service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withSubject("new subject").withCategory("GENERAL"));
+
+		// Assert
+		verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		verify(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "GENERAL");
+		verify(noteRepositoryMock).saveAndFlush(same(entity));
+		assertThat(entity.getSubject()).isEqualTo("new subject");
+		assertThat(entity.getCategory()).isEqualTo("GENERAL");
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+		assertThat(entity.getCreatedBy()).isEqualTo("creator");
+		assertThat(result.getSubject()).isEqualTo("new subject");
+		assertThat(result.getVersion()).isEqualTo(4L);
+	}
+
+	/**
+	 * A change to the participants alone is a change to the note.
+	 */
+	@Test
+	void updateNoteParticipantsOnly() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withParticipants(List.of()));
+
+		// Assert
+		assertThat(entity.getParticipants()).isEmpty();
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isNotNull();
+	}
+
+	/**
+	 * A patch that carries the values the note already holds leaves the note as it stands: no modifier, no modified time,
+	 * and nothing for the flush to write. The category the note holds is not checked against the namespace.
+	 */
+	@Test
+	void updateNoteWithoutChanges() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		final var participants = entity.getParticipants();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH,
+			Note.create().withSubject("subject").withBody("body").withCategory("MEETING").withParticipants(List.of(NoteParticipant.create().withName("Kim"))));
+
+		// Assert
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
+		assertThat(entity.getParticipants()).isSameAs(participants);
+		verifyNoInteractions(noteValidatorMock);
+	}
+
+	@Test
+	void updateNoteWithStaleIfMatch() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, "\"2\"", Note.create().withSubject("new subject")));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(PRECONDITION_FAILED);
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
+		verifyNoInteractions(noteValidatorMock);
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void updateNoteWithACategoryTheNamespaceHasNotRegistered() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		doThrow(Problem.valueOf(BAD_REQUEST, "not a valid note category")).when(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "UNKNOWN");
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withSubject("new subject").withCategory("UNKNOWN")));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+	}
+
+	/**
+	 * An empty category removes the category of the note, without being checked against the namespace.
+	 */
+	@Test
+	void updateNoteRemovingTheCategory() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		final var result = service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withCategory(""));
+
+		// Assert
+		verify(noteRepositoryMock).saveAndFlush(same(entity));
+		assertThat(entity.getCategory()).isNull();
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+		assertThat(result.getCategory()).isNull();
+		verifyNoInteractions(noteValidatorMock);
+	}
+
+	/**
+	 * An empty category on a note without a category leaves the note as it stands.
+	 */
+	@Test
+	void updateNoteRemovingACategoryTheNoteDoesNotHave() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote().withCategory(null);
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withCategory(""));
+
+		// Assert
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote().withCategory(null));
+		verifyNoInteractions(noteValidatorMock);
+	}
+
+	/**
+	 * Only an empty category removes the category. A category of blanks is checked against the namespace like any other.
+	 */
+	@Test
+	void updateNoteWithABlankCategory() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		doThrow(Problem.valueOf(BAD_REQUEST, "not a valid note category")).when(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, " ");
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withCategory(" ")));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void updateNoteThatIsNotFound() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.empty());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create()));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void updateNoteWithoutCaller() {
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create()));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(problem.getDetail()).isEqualTo(MISSING_CALLER);
+		verifyNoInteractions(accessControlServiceMock, noteValidatorMock, noteRepositoryMock);
+	}
+
+	@Test
+	void deleteNote() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+
+		// Act
+		service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH);
+
+		// Assert
+		verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		verify(noteRepositoryMock).delete(same(entity));
+	}
+
+	@Test
+	void deleteNoteWithoutIfMatch() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+
+		// Act
+		service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null);
+
+		// Assert
+		verify(noteRepositoryMock).delete(same(entity));
+	}
+
+	@Test
+	void deleteNoteWithStaleIfMatch() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		mockNote();
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, "\"2\""));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(PRECONDITION_FAILED);
+		verify(noteRepositoryMock, never()).delete(any(NoteEntity.class));
+	}
+
+	@Test
+	void deleteNoteThatIsNotFound() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.empty());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteRepositoryMock, never()).delete(any(NoteEntity.class));
+	}
+
+	@Test
+	void deleteNoteWithoutCaller() {
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		verifyNoInteractions(accessControlServiceMock, noteRepositoryMock);
+	}
+}

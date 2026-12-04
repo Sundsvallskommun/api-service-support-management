@@ -725,6 +725,23 @@
         `value` text not null
     ) engine=InnoDB;
 
+    create table note (
+        created datetime(6),
+        modified datetime(6),
+        municipality_id varchar(8) not null,
+        version bigint default 0 not null,
+        namespace varchar(32) not null,
+        category varchar(255),
+        created_by varchar(255),
+        errand_id varchar(255) not null,
+        id varchar(255) not null,
+        modified_by varchar(255),
+        role varchar(255) not null,
+        subject varchar(255) not null,
+        body longtext not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table note_category (
         deprecated bit not null,
         sort_order integer,
@@ -736,6 +753,17 @@
         id varchar(255) not null,
         name varchar(255) not null,
         primary key (id)
+    ) engine=InnoDB;
+
+    create table note_participant (
+        participant_order integer default 0 not null check ((participant_order>=0)),
+        external_id_type varchar(128),
+        external_id varchar(255),
+        name varchar(255) not null,
+        note_id varchar(255) not null,
+        organization_name varchar(255),
+        role varchar(255),
+        primary key (participant_order, note_id)
     ) engine=InnoDB;
 
     create table notification (
@@ -1555,6 +1583,12 @@
     alter table if exists namespace_config_value 
        add constraint uk_namespace_config_id_key_value unique (namespace_config_id, `key`, `value`);
 
+    create index idx_note_errand_id 
+       on note (errand_id);
+
+    create index idx_note_municipality_id_namespace 
+       on note (municipality_id, namespace);
+
     create index idx_note_category_namespace_municipality_id
        on note_category (namespace, municipality_id);
 
@@ -2026,6 +2060,18 @@
        add constraint fk_namespace_config_value_namespace_config 
        foreign key (namespace_config_id) 
        references namespace_config (id);
+
+    alter table if exists note 
+       add constraint fk_note_errand_id 
+       foreign key (errand_id) 
+       references errand (id) 
+       on delete cascade;
+
+    alter table if exists note_participant 
+       add constraint fk_note_participant_note_id 
+       foreign key (note_id) 
+       references note (id) 
+       on delete cascade;
 
     alter table if exists notification 
        add constraint fk_notification_errand_id 

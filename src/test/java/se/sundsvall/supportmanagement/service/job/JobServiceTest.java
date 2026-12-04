@@ -80,7 +80,7 @@ class JobServiceTest {
 		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityId(JOB_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(jobEntity(PENDING)));
 
 		final var response = jobService.launch(new JobSpec(NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL, 100, null), executor,
-			jobId -> jobId, jobId -> {}, "Could not be started: %s");
+			jobId -> jobId, _ -> {}, "Could not be started: %s");
 
 		assertThat(response.getJobId()).isEqualTo(JOB_ID);
 		final var captor = ArgumentCaptor.forClass(JobEntity.class);
@@ -99,7 +99,7 @@ class JobServiceTest {
 		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityId(JOB_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(jobEntity(PENDING)));
 
 		final var response = jobService.launch(new JobSpec(NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL, 100, "subject-id"), executor,
-			jobId -> jobId, jobId -> {}, "Could not be started: %s");
+			jobId -> jobId, _ -> {}, "Could not be started: %s");
 
 		assertThat(response.getJobId()).isEqualTo(JOB_ID);
 		final var captor = ArgumentCaptor.forClass(JobEntity.class);
@@ -120,7 +120,7 @@ class JobServiceTest {
 		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityId(JOB_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(jobEntity(PENDING)));
 
 		jobService.launch(new JobSpec(NAMESPACE, MUNICIPALITY_ID, ERRAND_PURGE, 100, null), executor,
-			jobId -> jobId, jobId -> {}, "Could not be started: %s");
+			jobId -> jobId, _ -> {}, "Could not be started: %s");
 
 		final var captor = ArgumentCaptor.forClass(JobEntity.class);
 		verify(jobRepositoryMock).saveAndFlush(captor.capture());
@@ -134,7 +134,7 @@ class JobServiceTest {
 		when(jobRepositoryMock.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uq_job_active_per_type_per_namespace'"));
 
 		assertThatThrownBy(() -> jobService.launch(new JobSpec(NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL, 100, "subject-id"), executor,
-			jobId -> jobId, jobId -> {}, "Could not be started: %s"))
+			jobId -> jobId, _ -> {}, "Could not be started: %s"))
 			.isInstanceOf(ThrowableProblem.class)
 			.satisfies(e -> assertThat(((ThrowableProblem) e).getStatus().value()).isEqualTo(409))
 			.hasMessageContaining(NAMESPACE)
@@ -176,7 +176,7 @@ class JobServiceTest {
 		when(jobRepositoryMock.findById(JOB_ID)).thenReturn(Optional.of(jobEntity(PENDING)));
 
 		assertThatThrownBy(() -> jobService.launch(new JobSpec(NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL, 100, "subject-id"), executor,
-			jobId -> jobId, jobId -> {}, "Could not be started: %s"))
+			jobId -> jobId, _ -> {}, "Could not be started: %s"))
 			.isInstanceOf(TaskRejectedException.class)
 			.hasMessageContaining("No thread available");
 

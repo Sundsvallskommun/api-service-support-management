@@ -1,0 +1,22 @@
+{
+	"attachments": [],
+	"created": "2020-01-01T12:00:00+01:00",
+	"decidedAt": "2020-01-01T12:00:00+01:00",
+	"decidedBy": "joe01doe",
+	"id": "aaaa9999-0000-0000-0000-000000000003",
+	"investigationId": "aaaa9999-0000-0000-0000-000000000001",
+	"method": "MANUAL",
+	"outcome": "APPROVAL",
+	"parameters": [
+		{
+			"key": "servingArea",
+			"values": [
+				"inomhus",
+				"uteservering"
+			]
+		}
+	],
+	"status": "COMPLETED",
+	"terms": [],
+	"version": 0
+}

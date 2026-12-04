@@ -1,0 +1,19 @@
+{
+	"attachments": [],
+	"counterpartyExternalId": "2120002411",
+	"counterpartyExternalIdType": "ORGANIZATION_NUMBER",
+	"counterpartyName": "Miljökontoret",
+	"counterpartyReference": "MK-2024-0042",
+	"created": "2024-01-10T12:00:00+01:00",
+	"createdBy": "joe01doe",
+	"description": "Remiss avseende serveringstillstånd",
+	"dueAt": "2024-03-01T12:00:00+01:00",
+	"id": "f1000000-0000-0000-0000-000000000001",
+	"modified": "${json-unit.any-string}",
+	"question": "Finns det hinder mot serveringstillstånd på adressen?",
+	"sentAt": "2024-01-15T10:00:00+01:00",
+	"status": "ACTIVE",
+	"title": "Remiss till miljökontoret",
+	"type": "REFERRAL",
+	"version": 1
+}

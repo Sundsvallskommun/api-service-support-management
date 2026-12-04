@@ -33,7 +33,7 @@ final class QueryScanner {
 	private static final String FREE_TEXT = "\u0000";
 
 	/** What every leaf is built as, since what the query would find is the index's business and not this one's. */
-	private static final Query LEAF = new MatchAllDocsQuery();
+	private static final Query LEAF = MatchAllDocsQuery.INSTANCE;
 
 	private QueryScanner() {}
 

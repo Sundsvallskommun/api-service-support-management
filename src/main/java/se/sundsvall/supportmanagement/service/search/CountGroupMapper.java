@@ -99,7 +99,7 @@ public class CountGroupMapper {
 		};
 
 		final var byLowercase = names.filter(Objects::nonNull)
-			.collect(toMap(name -> name.toLowerCase(Locale.ROOT), identity(), (first, second) -> first));
+			.collect(toMap(name -> name.toLowerCase(Locale.ROOT), identity(), (first, _) -> first));
 		return value -> byLowercase.getOrDefault(value, value);
 	}
 }

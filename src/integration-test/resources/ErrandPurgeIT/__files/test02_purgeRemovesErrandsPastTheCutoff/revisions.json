@@ -1,0 +1,16 @@
+[
+	{
+		"created": "2020-01-01T12:00:00+01:00",
+		"entityId": "aaaa1111-0000-0000-0000-000000000001",
+		"entityType": "se.sundsvall.supportmanagement.integration.db.model.ErrandEntity",
+		"id": "aaaa3333-0000-0000-0000-000000000001",
+		"version": 0
+	},
+	{
+		"created": "2020-01-02T12:00:00+01:00",
+		"entityId": "aaaa1111-0000-0000-0000-000000000001",
+		"entityType": "se.sundsvall.supportmanagement.integration.db.model.ErrandEntity",
+		"id": "aaaa3333-0000-0000-0000-000000000002",
+		"version": 1
+	}
+]

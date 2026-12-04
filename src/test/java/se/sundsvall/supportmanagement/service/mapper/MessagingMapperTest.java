@@ -120,7 +120,7 @@ class MessagingMapperTest {
 
 		assertThat(result.getRecipients()).containsExactly("first@example.com", "second@example.com");
 		assertThat(result.getCc()).containsExactly("cc@example.com");
-		assertThat(result.getEmailAddress()).isNull();
+		assertThat(result).extracting("emailAddress").isNull();
 	}
 
 	@Test

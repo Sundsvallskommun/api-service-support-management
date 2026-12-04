@@ -1,0 +1,5 @@
+{
+	"title": "Bad Request",
+	"status": 400,
+	"detail": "A note can only be written by a caller named in the 'X-Sent-By' header"
+}

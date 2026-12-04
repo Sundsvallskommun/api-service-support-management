@@ -1,0 +1,44 @@
+{
+	"id": "a0000000-0000-0000-0000-000000000001",
+	"errandNumber": "AR-24010001",
+	"title": "Ansökan om serveringstillstånd",
+	"priority": "LOW",
+	"status": "STATUS-1",
+	"lifecycle": "ACTIVE",
+	"classification": {
+		"type": "TYPE-1"
+	},
+	"businessRelated": false,
+	"labels": [],
+	"stakeholders": [],
+	"externalTags": [],
+	"parameters": [],
+	"jsonParameters": [
+		{
+			"key": "formData",
+			"schemaId": "test-schema-1.0",
+			"value": {
+				"firstName": "John"
+			},
+			"version": 0
+		}
+	],
+	"measures": [
+		{
+			"id": "ee000000-0000-0000-0000-000000000200",
+			"status": "ACTIVE",
+			"type": "MEASURE-1",
+			"title": "Tillsynsbesök",
+			"createdBy": "joe01doe",
+			"created": "2024-01-10T12:00:00+01:00",
+			"version": 0
+		}
+	],
+	"activeNotifications": [],
+	"phases": [],
+	"actions": [],
+	"suspension": {},
+	"created": "2024-01-10T12:00:00+01:00",
+	"touched": "2024-01-10T12:00:00+01:00",
+	"version": 0
+}

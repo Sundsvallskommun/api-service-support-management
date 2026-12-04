@@ -2,8 +2,8 @@ package se.sundsvall.supportmanagement;
 
 import java.util.Map;
 import org.opensearch.testcontainers.OpenSearchContainer;
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
@@ -24,9 +24,11 @@ public class OpenSearchContainerEnvironmentPostProcessor implements EnvironmentP
 	private static final String IMAGE = "opensearchproject/opensearch:3.6.0";
 	private static final String SEARCH_ENABLED_PROPERTY = "spring.jpa.properties.hibernate.search.enabled";
 
-	private static final OpenSearchContainer<?> CONTAINER = new OpenSearchContainer<>(IMAGE)
-		.withEnv("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
-		.withReuse(true);
+	private static final OpenSearchContainer<?> CONTAINER = new OpenSearchContainer<>(IMAGE);
+
+	static {
+		CONTAINER.withEnv("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m").withReuse(true);
+	}
 
 	@Override
 	public void postProcessEnvironment(final ConfigurableEnvironment environment, final SpringApplication application) {
