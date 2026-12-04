@@ -89,6 +89,14 @@ scheduler:
     maximum-execution-time: PT1H
     # Every delete reaches into other services, so a namespace with a backlog is worked off over several nights
     max-errands-per-namespace: 500
+  errand-purge:
+    name: purge_errands
+    # Nightly, after the soft deleted errands are deleted. How long errands are kept is set per namespace, as
+    # errandRetentionInDays in its configuration, and a namespace that sets none keeps them. Each namespace is purged as
+    # a job of its own, capped at errand.purge.max-errands-per-namespace errands a night
+    cron: 0 0 4 * * *
+    shedlock-lock-at-most-for: PT5H
+    maximum-execution-time: PT4H
   telia-ace-work-item:
     name: deliver_telia_ace_work_items
     enabled: false
@@ -101,7 +109,7 @@ errand:
   purge:
     minimum-age: P2Y
     batch-size: 250
-    max-concurrent-runs: 2
+    max-errands-per-namespace: 1000
     progress-interval: PT1M
 process-engine:
   # Settings for the process engine errand events are published to. Documented in ProcessEngineProperties, which is where

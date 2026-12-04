@@ -250,6 +250,33 @@ class NamespaceConfigResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
+	@ParameterizedTest
+	@ValueSource(ints = {
+		-1, 0, 365
+	})
+	void createWithErrandRetentionInDaysBelowMinimumAge(final int errandRetentionInDays) {
+		final var namespaceConfig = NamespaceConfig.create().withDisplayName(DISPLAY_NAME).withShortCode(SHORT_CODE).withErrandRetentionInDays(errandRetentionInDays);
+
+		final var response = webTestClient.post()
+			.uri(uriBuilder -> uriBuilder.path(PATH).build(Map.of("namespace", NAMESPACE, "municipalityId", MUNICIPALITY_ID)))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(namespaceConfig)
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getTitle()).isEqualTo("Constraint Violation");
+		assertThat(response.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("errandRetentionInDays", "must be at least P2Y"));
+
+		verifyNoInteractions(serviceMock);
+	}
+
 	@Test
 	void createWithInvalidTeliaAceWorkItemBaseUrl() {
 		final var namespaceConfig = createValidNamespaceConfig().withTeliaAceWorkItemBaseUrl("not-a-url");
