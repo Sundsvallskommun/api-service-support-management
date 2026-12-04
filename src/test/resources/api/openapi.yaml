@@ -24,8 +24,6 @@ tags:
   description: Errand event operations
 - name: Errand processes
   description: Errand process operations
-- name: Errand purge
-  description: Bulk removal of errands past their retention period
 - name: User notifications
   description: User notifications operations
 - name: Metadata for attachment purposes
@@ -12919,100 +12917,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /{municipalityId}/{namespace}/errands/purge:
-    post:
-      tags:
-      - Errand purge
-      summary: Start errand purge
-      description: Starts an asynchronous run that deletes every errand in the namespace
-        last touched before the provided cutoff
-      operationId: startPurge
-      parameters:
-      - name: municipalityId
-        in: path
-        description: Municipality id
-        required: true
-        schema:
-          type: string
-        example: 2281
-      - name: namespace
-        in: path
-        description: Namespace
-        required: true
-        schema:
-          type: string
-          pattern: "[\\w|\\-]+"
-        example: MY_NAMESPACE
-      - name: X-Request-Group-Id
-        in: header
-        description: "Optional UUID that groups related events and notifications for\
-          \ this operation. If omitted, no grouping is applied."
-        required: false
-        schema:
-          type: string
-          format: uuid
-        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
-      - name: X-Trigger-Process
-        in: header
-        description: "Set to 'false' by a process engine writing to an errand it is\
-          \ itself running, to keep the write from waking that process again. An omitted\
-          \ header, and any other value, wakes it. Disregarded for ad account identities,\
-          \ whose writes always wake the process."
-        required: false
-        schema:
-          type: string
-        example: "false"
-      - name: X-notify
-        in: header
-        description: "Set to false to keep the operation from notifying the subscribers\
-          \ of the errand, on any channel. A change to the errand itself then notifies\
-          \ no one directly either, while a change to a note still notifies the users\
-          \ it would notify directly. Any other value, or leaving the header out,\
-          \ notifies as usual."
-        required: false
-        schema:
-          type: boolean
-          default: true
-        example: false
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ErrandPurgeRequest"
-        required: true
-      responses:
-        "202":
-          description: Successful operation
-          headers:
-            Location:
-              style: simple
-              schema:
-                type: string
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/JobResponse"
-        "400":
-          description: Bad request
-          content:
-            application/problem+json:
-              schema:
-                oneOf:
-                - $ref: "#/components/schemas/Problem"
-                - $ref: "#/components/schemas/ConstraintViolationProblem"
-        "409":
-          description: "Conflict — a purge is already running for the namespace, or\
-            \ its errands are under access control and cannot be purged"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "500":
-          description: Internal Server error
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
   /{municipalityId}/message-exchange-sync-config:
     get:
       tags:
@@ -25088,95 +24992,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /{municipalityId}/{namespace}/errands/purge/{jobId}:
-    delete:
-      tags:
-      - Errand purge
-      summary: Stop errand purge
-      description: Asks the purge run that matches the provided id to stop. The run
-        finishes the errand it is currently handling before stopping.
-      operationId: stopPurge
-      parameters:
-      - name: municipalityId
-        in: path
-        description: Municipality id
-        required: true
-        schema:
-          type: string
-        example: 2281
-      - name: namespace
-        in: path
-        description: Namespace
-        required: true
-        schema:
-          type: string
-          pattern: "[\\w|\\-]+"
-        example: MY_NAMESPACE
-      - name: jobId
-        in: path
-        description: Purge job id
-        required: true
-        schema:
-          type: string
-        example: b82bd8ac-1507-4d9a-958d-369261eecc15
-      - name: X-Request-Group-Id
-        in: header
-        description: "Optional UUID that groups related events and notifications for\
-          \ this operation. If omitted, no grouping is applied."
-        required: false
-        schema:
-          type: string
-          format: uuid
-        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
-      - name: X-Trigger-Process
-        in: header
-        description: "Set to 'false' by a process engine writing to an errand it is\
-          \ itself running, to keep the write from waking that process again. An omitted\
-          \ header, and any other value, wakes it. Disregarded for ad account identities,\
-          \ whose writes always wake the process."
-        required: false
-        schema:
-          type: string
-        example: "false"
-      - name: X-notify
-        in: header
-        description: "Set to false to keep the operation from notifying the subscribers\
-          \ of the errand, on any channel. A change to the errand itself then notifies\
-          \ no one directly either, while a change to a note still notifies the users\
-          \ it would notify directly. Any other value, or leaving the header out,\
-          \ notifies as usual."
-        required: false
-        schema:
-          type: boolean
-          default: true
-        example: false
-      responses:
-        "202":
-          description: Successful operation
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/JobResponse"
-        "400":
-          description: Bad request
-          content:
-            application/problem+json:
-              schema:
-                oneOf:
-                - $ref: "#/components/schemas/Problem"
-                - $ref: "#/components/schemas/ConstraintViolationProblem"
-        "404":
-          description: Not Found
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "500":
-          description: Internal Server error
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
 components:
   schemas:
     Problem:
@@ -25344,6 +25159,15 @@ components:
           examples:
           - 90
           minimum: 1
+        errandRetentionInDays:
+          type: integer
+          format: int32
+          description: Days an errand in this namespace is kept after it was last
+            touched before it is purged for good by the nightly purge. Leaving it
+            out purges nothing in the namespace. Must be at least as long as the minimum
+            age the service is configured with (by default two years).
+          examples:
+          - 1095
         created:
           type: string
           format: date-time
@@ -30208,33 +30032,6 @@ components:
           minItems: 1
       required:
       - messageIds
-    ErrandPurgeRequest:
-      type: object
-      description: Errand purge request model
-      properties:
-        olderThan:
-          type: string
-          format: date-time
-          description: Errands last touched before this point in time are purged
-          examples:
-          - 2024-08-28T00:00:00.000+02:00
-        dryRun:
-          type: boolean
-          description: "When true, the run only counts the errands that would be purged\
-            \ and deletes nothing"
-          examples:
-          - true
-        maxErrands:
-          type: integer
-          format: int32
-          description: Highest number of errands to handle in this run. Unlimited
-            when omitted.
-          examples:
-          - 1000
-          minimum: 1
-      required:
-      - dryRun
-      - olderThan
     Validation:
       type: object
       description: Validation model

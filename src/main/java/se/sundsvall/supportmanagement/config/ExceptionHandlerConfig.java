@@ -27,7 +27,7 @@ public class ExceptionHandlerConfig {
 	private static final Logger LOGGER = LoggerFactory.getLogger(ExceptionHandlerConfig.class);
 	private static final String LOG_MESSAGE = "Mapping exception into Problem";
 	private static final String TITLE = "Invalid Filter Content";
-	// A rough estimate of how long a busy job-executor pool (label-move, purge) typically takes to free a thread up
+	// A rough estimate of how long a busy job-executor pool (label-move, reindex) typically takes to free a thread up
 	// again, not a promise - a caller that retries sooner or later than this loses nothing.
 	private static final String RETRY_AFTER_SECONDS = "30";
 
@@ -63,7 +63,7 @@ public class ExceptionHandlerConfig {
 		}
 
 		/**
-		 * A job (label-move, purge) that arrives with every thread in its own executor pool already busy is refused
+		 * A job (label-move, reindex) that arrives with every thread in its own executor pool already busy is refused
 		 * outright rather than queued - see {@code LabelRestructureConfig}'s own doc for why. Mapped here to 503 with a
 		 * Retry-After header, rather than the generic 500 a {@link se.sundsvall.dept44.problem.ThrowableProblem} would
 		 * otherwise carry: the pool being momentarily full is not a server error, and a caller told to retry shortly
