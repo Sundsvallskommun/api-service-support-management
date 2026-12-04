@@ -1,0 +1,14 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-accessmapper/2506/NAMESPACE-2507/access/ad/revlr01"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"bodyFileName": "test30_readRevisionsWithRevisionGrant/responses/api-accessmapper-revlr01.json",
+		"status": 200
+	},
+	"name": "api-accessmapper-revlr01"
+}

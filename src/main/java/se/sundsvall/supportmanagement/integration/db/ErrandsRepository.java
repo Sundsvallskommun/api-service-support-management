@@ -32,6 +32,10 @@ public interface ErrandsRepository extends JpaRepository<ErrandEntity, String>, 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<ErrandEntity> findWithLockingById(String id);
 
+	// Locks row in transaction. Other threads will wait until lock is released.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<ErrandEntity> findWithLockingByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
+
 	// As the two above, leaving out a soft deleted errand, which the API holds to be gone until it is restored
 	boolean existsByIdAndNamespaceAndMunicipalityIdAndDeletedIsNull(String id, String namespace, String municipalityId);
 

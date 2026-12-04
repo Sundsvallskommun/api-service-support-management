@@ -1,0 +1,63 @@
+{
+	"request": {
+		"headers": {
+			"Authorization": {
+				"equalTo": "Bearer MTQ0NjJkZmQ5OTM2NDE1ZTZjNGZmZjI3"
+			}
+		},
+		"method": "POST",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"owner": "SupportManagement",
+					"metadata": [
+						{
+							"key": "CaseId",
+							"value": "PRH-2026-000123"
+						},
+						{
+							"key": "NoteId",
+							"value": "a7000000-0000-0000-0000-000000000001"
+						},
+						{
+							"key": "CurrentRevision",
+							"value": "${json-unit.any-string}"
+						},
+						{
+							"key": "CurrentVersion",
+							"value": "0"
+						},
+						{
+							"key": "Namespace",
+							"value": "NAMESPACE-ARTEFACT"
+						},
+						{
+							"key": "ExecutedBy",
+							"value": "jane02doe"
+						}
+					],
+					"historyReference": "${json-unit.any-string}",
+					"sourceType": "Note",
+					"created": "${json-unit.any-string}",
+					"requestGroupId": "${json-unit.any-string}",
+					"type": "UPDATE",
+					"message": "Ärendenotering har uppdaterats.",
+					"subType": "NOTE",
+					"executingUser": {
+						"type": "AD_USER",
+						"value": "jane02doe"
+					}
+				},
+				"ignoreArrayOrder": true
+			}
+		],
+		"urlPath": "/api-eventlog/2281/a0000000-0000-0000-0000-000000000001"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "*/*"
+		},
+		"status": 202
+	},
+	"name": "api-eventlog-createEvent-firstUpdate"
+}

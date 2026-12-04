@@ -1,0 +1,18 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-eventlog/2281/a0000000-0000-0000-0000-000000000001",
+		"bodyPatterns": [
+			{
+				"matchesJsonPath": "$[?(@.type == 'CREATE' && @.sourceType == 'Note' && @.subType == 'NOTE')]"
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "*/*"
+		},
+		"status": 500
+	},
+	"name": "api-eventlog-createEvent-CREATE"
+}

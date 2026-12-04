@@ -1,10 +1,12 @@
 package se.sundsvall.supportmanagement.integration.db;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import se.sundsvall.supportmanagement.integration.db.model.IdProjection;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 
 import static org.springframework.data.domain.Sort.Order.asc;
@@ -25,4 +27,11 @@ public interface NoteRepository extends JpaRepository<NoteEntity, String>, JpaSp
 	Sort NEWEST_FIRST = Sort.by(desc("created"), asc("id"));
 
 	Optional<NoteEntity> findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(String namespace, String municipalityId, String errandId, String id);
+
+	boolean existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(String namespace, String municipalityId, String errandId, String id);
+
+	/**
+	 * Find the ids of every note of an errand, without reading the notes.
+	 */
+	List<IdProjection> findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(String namespace, String municipalityId, String errandId);
 }

@@ -1,0 +1,5 @@
+{
+	"title": "Not Found",
+	"status": 404,
+	"detail": "An errand with id 'a0000000-0000-0000-0000-000000000001' could not be found in namespace 'NAMESPACE-ARTEFACT' for municipality with id '2281'"
+}

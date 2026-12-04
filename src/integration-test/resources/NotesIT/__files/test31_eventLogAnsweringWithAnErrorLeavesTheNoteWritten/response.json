@@ -1,0 +1,11 @@
+{
+	"id": "${json-unit.any-string}",
+	"role": "FIRST_LINE_SUPPORT",
+	"subject": "Samtal om kompletteringen",
+	"body": "Sökanden lovade att skicka in ritningen i veckan.",
+	"category": "PHONE_CALL",
+	"participants": [],
+	"createdBy": "jane02doe",
+	"created": "${json-unit.any-string}",
+	"version": 0
+}

@@ -19,9 +19,11 @@ import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.supportmanagement.api.model.revision.DifferenceResponse;
 import se.sundsvall.supportmanagement.api.model.revision.Operation;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
+import se.sundsvall.supportmanagement.integration.db.NoteRepository;
 import se.sundsvall.supportmanagement.integration.db.RevisionRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.IdProjection;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.RevisionEntity;
 import se.sundsvall.supportmanagement.integration.notes.NotesClient;
 import se.sundsvall.supportmanagement.model.enums.ProtectedResource;
@@ -43,7 +45,6 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.supportmanagement.model.enums.ErrandLifecycle.ACTIVE;
 import static se.sundsvall.supportmanagement.service.mapper.RevisionMapper.toRevision;
 import static se.sundsvall.supportmanagement.service.mapper.RevisionMapper.toRevisionEntity;
-import static se.sundsvall.supportmanagement.service.mapper.RevisionMapper.toSerializedSnapshot;
 
 @Service
 public class RevisionService {
@@ -86,17 +87,19 @@ public class RevisionService {
 	private final NotesClient notesClient;
 	private final ErrandNoteService errandNoteService;
 	private final ChunkedDeleter chunkedDeleter;
+	private final NoteRepository noteRepository;
 
 	public RevisionService(final AccessControlService accessControlService,
 		final RevisionRepository revisionRepository, final ObjectMapper objectMapper,
 		final NotesClient notesClient, final ErrandNoteService errandNoteService,
-		final ChunkedDeleter chunkedDeleter) {
+		final ChunkedDeleter chunkedDeleter, final NoteRepository noteRepository) {
 		this.accessControlService = accessControlService;
 		this.revisionRepository = revisionRepository;
 		this.objectMapper = objectMapper;
 		this.notesClient = notesClient;
 		this.errandNoteService = errandNoteService;
 		this.chunkedDeleter = chunkedDeleter;
+		this.noteRepository = noteRepository;
 	}
 
 	/**
@@ -110,28 +113,39 @@ public class RevisionService {
 	 */
 	@Transactional
 	public RevisionResult createErrandRevision(final ErrandEntity entity) {
-
-		final var lastRevision = revisionRepository.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
-		final Revision newRevision;
-
-		if (lastRevision.isPresent()) {
-			// No changes since last revision, return.
-			if (jsonEquals(lastRevision.get().getSerializedSnapshot(), toSerializedSnapshot(entity))) {
-				return null;
-			}
-
-			// Create revision <lastRevision.version + 1>
-			newRevision = toRevision(createRevision(entity, lastRevision.get().getVersion() + 1));
-		} else {
-			// No previous revisions exist. Create revision 0
-			newRevision = toRevision(createRevision(entity, 0));
-		}
-
-		return new RevisionResult(lastRevision.map(RevisionMapper::toRevision).orElse(null), newRevision);
+		return createRevision(toRevisionEntity(entity));
 	}
 
-	private RevisionEntity createRevision(final ErrandEntity entity, final int version) {
-		return revisionRepository.save(toRevisionEntity(entity, version));
+	/**
+	 * Creates a revision of a note stored in SupportManagement, when the note differs from its latest revision or has none.
+	 * The snapshots are compared, and the revisions numbered, as for {@link #createErrandRevision(ErrandEntity)}.
+	 *
+	 * @param  entity the note, as saved.
+	 * @return        the revision written and the one before it, which is null for revision 0. Null when the note is as its
+	 *                latest revision has it, and no revision is written.
+	 */
+	@Transactional
+	public RevisionResult createNoteRevision(final NoteEntity entity) {
+		return createRevision(toRevisionEntity(entity));
+	}
+
+	/**
+	 * Writes the revision as revision 0 of an entity without revisions, or as the version after the latest one when its
+	 * snapshot differs from that of the latest one.
+	 *
+	 * @param  newRevision the revision to write, without a version.
+	 * @return             the revision written and the one before it, or null when nothing was written.
+	 */
+	private RevisionResult createRevision(final RevisionEntity newRevision) {
+		final var lastRevision = revisionRepository.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(newRevision.getNamespace(), newRevision.getMunicipalityId(),
+			newRevision.getEntityId());
+
+		if (lastRevision.isPresent() && jsonEquals(newRevision.getSerializedSnapshot(), lastRevision.get().getSerializedSnapshot())) {
+			return null;
+		}
+
+		newRevision.setVersion(lastRevision.map(revision -> revision.getVersion() + 1).orElse(0));
+		return new RevisionResult(lastRevision.map(RevisionMapper::toRevision).orElse(null), toRevision(revisionRepository.save(newRevision)));
 	}
 
 	private boolean jsonEquals(final String currentSnapshot, final String previousSnapshot) {
@@ -164,8 +178,8 @@ public class RevisionService {
 	/**
 	 * Removes every revision of an errand. No access check is made here; any authorization is up to the caller.
 	 * <p>
-	 * The ids are read first and the revisions removed a chunk at a time. This empties the persistence context as it goes,
-	 * so an entity a caller was holding is detached by the time this returns.
+	 * The ids are read first and the revisions removed a chunk at a time, without loading them. This empties the
+	 * persistence context as it goes, so an entity a caller was holding may be detached once this returns.
 	 *
 	 * @param namespace      namespace of the errand.
 	 * @param municipalityId id of the municipality of the errand.
@@ -173,13 +187,69 @@ public class RevisionService {
 	 */
 	@Transactional
 	public void deleteErrandRevisions(final String namespace, final String municipalityId, final String errandId) {
-		final var ids = revisionRepository.findIdsByNamespaceAndMunicipalityIdAndEntityId(namespace, municipalityId, errandId).stream()
+		final var count = deleteRevisions(revisionRepository.findIdsByNamespaceAndMunicipalityIdAndEntityId(namespace, municipalityId, errandId));
+
+		LOG.debug("Removed {} revisions for errand {} in namespace {} for municipality {}", count, sanitizeForLogging(errandId), sanitizeForLogging(namespace), sanitizeForLogging(municipalityId));
+	}
+
+	/**
+	 * Removes every revision of a note stored in SupportManagement. No access check is made here; any authorization is up
+	 * to the caller.
+	 * <p>
+	 * The revisions are removed as {@link #deleteErrandRevisions(String, String, String)} removes those of an errand, so
+	 * an entity a caller was holding may be detached once this returns.
+	 *
+	 * @param namespace      namespace of the note.
+	 * @param municipalityId id of the municipality of the note.
+	 * @param noteId         id of the note to remove the revisions of.
+	 */
+	@Transactional
+	public void deleteNoteRevisions(final String namespace, final String municipalityId, final String noteId) {
+		final var count = deleteRevisions(revisionRepository.findIdsByNamespaceAndMunicipalityIdAndEntityId(namespace, municipalityId, noteId));
+
+		LOG.debug("Removed {} revisions for note {} in namespace {} for municipality {}", count, sanitizeForLogging(noteId), sanitizeForLogging(namespace), sanitizeForLogging(municipalityId));
+	}
+
+	/**
+	 * Removes every revision of every note an errand has stored in SupportManagement. No access check is made here; any
+	 * authorization is up to the caller.
+	 * <p>
+	 * The notes are found through the errand, so this is to be called while they are still there, before the errand is
+	 * removed. The revisions are removed as {@link #deleteErrandRevisions(String, String, String)} removes those of an
+	 * errand, so an entity a caller was holding may be detached once this returns.
+	 *
+	 * @param namespace      namespace of the errand.
+	 * @param municipalityId id of the municipality of the errand.
+	 * @param errandId       id of the errand to remove the revisions of the notes of.
+	 */
+	@Transactional
+	public void deleteNoteRevisionsOfErrand(final String namespace, final String municipalityId, final String errandId) {
+		final var noteIds = idsOf(noteRepository.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(namespace, municipalityId, errandId));
+		if (noteIds.isEmpty()) {
+			return;
+		}
+
+		final var count = deleteRevisions(revisionRepository.findIdsByNamespaceAndMunicipalityIdAndEntityIdIn(namespace, municipalityId, noteIds));
+
+		LOG.debug("Removed {} revisions of {} notes for errand {} in namespace {} for municipality {}", count, noteIds.size(), sanitizeForLogging(errandId), sanitizeForLogging(namespace),
+			sanitizeForLogging(municipalityId));
+	}
+
+	/**
+	 * Removes the revisions a chunk at a time, without loading them.
+	 *
+	 * @return how many revisions were removed.
+	 */
+	private int deleteRevisions(final List<IdProjection> revisionIds) {
+		final var ids = idsOf(revisionIds);
+		chunkedDeleter.deleteInChunks(ids, revisionRepository::deleteAllByIdInBatch);
+		return ids.size();
+	}
+
+	private static List<String> idsOf(final List<IdProjection> projections) {
+		return projections.stream()
 			.map(IdProjection::getId)
 			.toList();
-
-		chunkedDeleter.deleteInChunks(ids, revisionRepository::deleteAllById);
-
-		LOG.debug("Removed {} revisions for errand {} in namespace {} for municipality {}", ids.size(), sanitizeForLogging(errandId), sanitizeForLogging(namespace), sanitizeForLogging(municipalityId));
 	}
 
 	/**
@@ -190,9 +260,7 @@ public class RevisionService {
 	 */
 	@Transactional(readOnly = true)
 	public Revision getLatestErrandRevision(final ErrandEntity entity) {
-		return revisionRepository.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(entity.getNamespace(), entity.getMunicipalityId(), entity.getId())
-			.map(RevisionMapper::toRevision)
-			.orElse(null);
+		return getLatestRevision(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 	}
 
 	/**
@@ -209,10 +277,83 @@ public class RevisionService {
 	public DifferenceResponse compareErrandRevisionVersions(final String namespace, final String municipalityId, final String errandId, final int sourceVersion, final int targetVersion) {
 		accessControlService.verifyExistingErrandAndAuthorization(namespace, municipalityId, errandId, ProtectedResource.REVISION, LR);
 
-		final var sourceRevision = revisionRepository.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(namespace, municipalityId, errandId, sourceVersion)
+		return compareRevisionVersions(namespace, municipalityId, errandId, sourceVersion, targetVersion);
+	}
+
+	/**
+	 * Returns the latest revision of a note stored in SupportManagement.
+	 *
+	 * @param  entity the note.
+	 * @return        the latest revision of the note, or null for a note without revisions.
+	 */
+	@Transactional(readOnly = true)
+	public Revision getLatestNoteRevision(final NoteEntity entity) {
+		return getLatestRevision(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+	}
+
+	private Revision getLatestRevision(final String namespace, final String municipalityId, final String entityId) {
+		return revisionRepository.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(namespace, municipalityId, entityId)
+			.map(RevisionMapper::toRevision)
+			.orElse(null);
+	}
+
+	/**
+	 * Returns every revision of a note stored in SupportManagement, oldest first.
+	 * <p>
+	 * Answers 404 when the errand is gone or soft deleted, or when the note is not one of its notes, and 403 when the
+	 * caller may not read the revisions of the notes of the errand.
+	 *
+	 * @param  namespace      namespace of the errand owning the note.
+	 * @param  municipalityId id of the municipality owning the errand.
+	 * @param  errandId       id of the errand owning the note.
+	 * @param  noteId         id of the note to fetch revisions for.
+	 * @return                every revision of the note.
+	 */
+	@Transactional(readOnly = true)
+	public List<Revision> getStoredNoteRevisions(final String namespace, final String municipalityId, final String errandId, final String noteId) {
+		verifyStoredNoteOnErrand(namespace, municipalityId, errandId, noteId);
+
+		return RevisionMapper.toRevisions(revisionRepository.findAllByNamespaceAndMunicipalityIdAndEntityIdOrderByVersion(namespace, municipalityId, noteId));
+	}
+
+	/**
+	 * Compares two revision versions of a note stored in SupportManagement, as
+	 * {@link #compareErrandRevisionVersions(String, String, String, int, int)} compares those of an errand.
+	 * <p>
+	 * Answers 404 and 403 as {@link #getStoredNoteRevisions} does, and 404 when either version does not exist.
+	 *
+	 * @param  namespace      namespace of the errand owning the note.
+	 * @param  municipalityId id of the municipality owning the errand.
+	 * @param  errandId       id of the errand owning the note.
+	 * @param  noteId         id of the note to compare.
+	 * @param  sourceVersion  version that will act as source in the comparison.
+	 * @param  targetVersion  version that will act as target in the comparison.
+	 * @return                response containing the difference between the source version and the target version.
+	 */
+	@Transactional(readOnly = true)
+	public DifferenceResponse compareStoredNoteRevisionVersions(final String namespace, final String municipalityId, final String errandId, final String noteId, final int sourceVersion,
+		final int targetVersion) {
+		verifyStoredNoteOnErrand(namespace, municipalityId, errandId, noteId);
+
+		return compareRevisionVersions(namespace, municipalityId, noteId, sourceVersion, targetVersion);
+	}
+
+	/**
+	 * Verifies that the caller may read the revisions of the notes of the errand, and that the note is one of them.
+	 */
+	private void verifyStoredNoteOnErrand(final String namespace, final String municipalityId, final String errandId, final String noteId) {
+		accessControlService.verifyExistingErrandAndAuthorization(namespace, municipalityId, errandId, ProtectedResource.NOTE_REVISION, LR);
+
+		if (!noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(namespace, municipalityId, errandId, noteId)) {
+			throw Problem.valueOf(NOT_FOUND, NoteService.NOTE_NOT_FOUND.formatted(noteId, errandId));
+		}
+	}
+
+	private DifferenceResponse compareRevisionVersions(final String namespace, final String municipalityId, final String entityId, final int sourceVersion, final int targetVersion) {
+		final var sourceRevision = revisionRepository.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(namespace, municipalityId, entityId, sourceVersion)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, String.format(VERSION_DOES_NOT_EXIST, "source")));
 
-		final var targetRevision = revisionRepository.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(namespace, municipalityId, errandId, targetVersion)
+		final var targetRevision = revisionRepository.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(namespace, municipalityId, entityId, targetVersion)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, String.format(VERSION_DOES_NOT_EXIST, "target")));
 
 		try {
@@ -227,12 +368,12 @@ public class RevisionService {
 			return DifferenceResponse.create().withOperations(List.of(objectMapper.readValue(differences.toString(), Operation[].class)));
 		} catch (final Exception e) {
 			LOG.error(COMPARISON_ERROR_LOG_MESSAGE, e);
-			throw Problem.valueOf(INTERNAL_SERVER_ERROR, String.format(COMPARISON_ERROR_PROBLEM, sourceVersion, targetVersion, errandId));
+			throw Problem.valueOf(INTERNAL_SERVER_ERROR, String.format(COMPARISON_ERROR_PROBLEM, sourceVersion, targetVersion, entityId));
 		}
 	}
 
 	/**
-	 * Returns all existing revisions for a note.
+	 * Returns all existing revisions for a note kept by the notes service.
 	 *
 	 * @param  namespace      namespace of the errand owning the note to compare.
 	 * @param  municipalityId id of the municipality owning the errand.
@@ -250,7 +391,7 @@ public class RevisionService {
 	}
 
 	/**
-	 * Compares two revision versions of a note.
+	 * Compares two revision versions of a note kept by the notes service.
 	 *
 	 * @param  namespace      namespace of the errand owning the note to compare.
 	 * @param  municipalityId id of the municipality owning the errand.

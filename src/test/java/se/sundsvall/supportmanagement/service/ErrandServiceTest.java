@@ -1191,6 +1191,7 @@ class ErrandServiceTest {
 		verify(errandAttachmentServiceMock).readAttachmentsOfErrandToDelete(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(List.of("id")));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
@@ -1199,7 +1200,7 @@ class ErrandServiceTest {
 	}
 
 	@Test
-	@DisplayName("Verification that a delete removes the revisions of the errand, and reads the latest one first since the event it writes points at it")
+	@DisplayName("Verification that a delete removes the revisions of the errand and of its notes before the errand row, and reads the latest revision of the errand first since the event it writes points at it")
 	void deleteErrandRemovesRevisions() {
 		final var entity = buildErrandEntity();
 		Identifier.set(Identifier.create().withType(Identifier.Type.AD_ACCOUNT).withValue("user"));
@@ -1213,6 +1214,7 @@ class ErrandServiceTest {
 		final var inOrder = inOrder(revisionServiceMock, errandRepositoryMock);
 		inOrder.verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		inOrder.verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		inOrder.verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		inOrder.verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
 	}
@@ -1239,6 +1241,7 @@ class ErrandServiceTest {
 
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
 		assertThat(entity.getExternalTags()).containsExactly(tag);
@@ -1263,6 +1266,7 @@ class ErrandServiceTest {
 
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
 		assertThat(entity.getLabels()).singleElement().satisfies(kept -> {
@@ -1287,6 +1291,7 @@ class ErrandServiceTest {
 
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(emptyList()));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
@@ -1426,14 +1431,15 @@ class ErrandServiceTest {
 	void purgeErrand() {
 		final var entity = buildErrandEntity();
 
-		when(errandRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(errandRepositoryMock.findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
 
 		final var removed = service.purgeErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 
 		assertThat(removed).isTrue();
-		verify(errandRepositoryMock).findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
+		verify(errandRepositoryMock).findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(emptyList()));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).publishDeletionToProcess(entity);
 		verifyNoMoreInteractions(eventServiceMock);
@@ -1446,7 +1452,7 @@ class ErrandServiceTest {
 		final var label = ErrandLabelEmbeddable.create().withMetadataLabelId("label-id").withMetadataLabel(MetadataLabelEntity.create().withId("label-id"));
 		final var entity = buildErrandEntity().withLabels(new ArrayList<>(List.of(label)));
 
-		when(errandRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(errandRepositoryMock.findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
 		doAnswer(invocation -> {
 			invocation.<ErrandEntity>getArgument(0).setLabels(null);
 			return null;
@@ -1454,8 +1460,9 @@ class ErrandServiceTest {
 
 		service.purgeErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 
-		verify(errandRepositoryMock).findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
+		verify(errandRepositoryMock).findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).publishDeletionToProcess(entity);
 		assertThat(entity.getLabels()).singleElement().satisfies(kept -> {
@@ -1470,14 +1477,15 @@ class ErrandServiceTest {
 		final var entity = buildErrandEntity()
 			.withAttachments(List.of(AttachmentEntity.create().withId("attachmentId")));
 
-		when(errandRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(errandRepositoryMock.findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
 
 		final var removed = service.purgeErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 
 		assertThat(removed).isTrue();
-		verify(errandRepositoryMock).findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
+		verify(errandRepositoryMock).findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(List.of("attachmentId")));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).publishDeletionToProcess(entity);
 		verifyNoInteractions(errandAttachmentServiceMock);
@@ -1486,12 +1494,12 @@ class ErrandServiceTest {
 	@Test
 	@DisplayName("Verification that an errand already gone is left alone rather than treated as an error, since that is the outcome the purge wanted")
 	void purgeErrandThatIsAlreadyGone() {
-		when(errandRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.empty());
+		when(errandRepositoryMock.findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.empty());
 
 		final var removed = service.purgeErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 
 		assertThat(removed).isFalse();
-		verify(errandRepositoryMock).findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
+		verify(errandRepositoryMock).findWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
 		verify(errandRepositoryMock, never()).deleteById(any());
 		verifyNoInteractions(errandDataDeleterMock, revisionServiceMock, eventServiceMock, accessControlServiceMock);
 	}
@@ -1514,6 +1522,7 @@ class ErrandServiceTest {
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(List.of("attachmentId")));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
 		verifyNoMoreInteractions(eventServiceMock);
@@ -1538,6 +1547,7 @@ class ErrandServiceTest {
 		verify(errandDataDeleterMock).deleteRelatedData(same(entity), eq(emptyList()));
 		verify(revisionServiceMock).getLatestErrandRevision(same(entity));
 		verify(revisionServiceMock).deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		verify(revisionServiceMock).deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 		verify(errandRepositoryMock).deleteById(ERRAND_ID);
 		verify(eventServiceMock).createErrandEvent(DELETE, EVENT_LOG_DELETE_ERRAND, entity, currentRevisionMock, null, false, ERRAND);
 	}
