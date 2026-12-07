@@ -38,11 +38,11 @@ class ErrandSearchAccessTest {
 	private static final Set<MetadataLabelEntity> WIDER_LABELS = Set.of(MetadataLabelEntity.create().withId("label"), MetadataLabelEntity.create().withId("other"));
 	private static final Sort UNSORTED = Sort.unsorted();
 	private static final Set<ProtectedResource> EVERY_RESOURCE = Set.of(ProtectedResource.COMMUNICATION, ProtectedResource.DECISION, ProtectedResource.STATEMENT,
-		ProtectedResource.INVESTIGATION, ProtectedResource.MEASURE, ProtectedResource.PARAMETER, ProtectedResource.JSON_PARAMETER, ProtectedResource.ATTACHMENT);
+		ProtectedResource.INVESTIGATION, ProtectedResource.NOTE, ProtectedResource.MEASURE, ProtectedResource.PARAMETER, ProtectedResource.JSON_PARAMETER, ProtectedResource.ATTACHMENT);
 
 	/** A cut of the text fields of the real index, enough to tell the closures apart. */
 	private static final List<String> TEXT_FIELDS = List.of("attachments.fileName", "communications.subject", "communications.messageBody", "contactReasonDescription",
-		"decisions.title", "decisions.justification", "description", "errandNumber", "externalTags.value", "jsonParametersText", "measures.title", "parameters.values",
+		"decisions.title", "decisions.justification", "description", "errandNumber", "externalTags.value", "jsonParametersText", "measures.title", "notes.body", "parameters.values",
 		"stakeholders.lastName", "title");
 
 	private final ErrandSearchAccess access = new ErrandSearchAccess(indexModel());
@@ -254,6 +254,24 @@ class ErrandSearchAccessTest {
 		assertThat(fields)
 			.doesNotContain("communications.subject", "communications.messageBody", "decisions.title", "decisions.justification")
 			.contains("title", "measures.title", "jsonParametersText");
+	}
+
+	/**
+	 * The notes are a resource of their own: a route that does not reach them leaves their text out of a search without a
+	 * field, and refuses a query naming one of their fields, while the resources it reaches stay open.
+	 */
+	@Test
+	void notesTheLabelsDoNotReachAreClosed() {
+		final var grant = grant(new LabelRoute(LABELS, null, EVERY_RESOURCE), null, allBut(ProtectedResource.NOTE));
+
+		assertThat(fieldsOf("title:vatten", UNSORTED, grant))
+			.doesNotContain("notes.body")
+			.contains("communications.subject", "decisions.title");
+
+		final var e = refused(grant, "notes.participants.name:holm", UNSORTED);
+
+		assertThat(e.getStatus()).isEqualTo(FORBIDDEN);
+		assertThat(e.getDetail()).isEqualTo("Resource 'errand/note' not searchable by user 'joe01doe'");
 	}
 
 	@ParameterizedTest

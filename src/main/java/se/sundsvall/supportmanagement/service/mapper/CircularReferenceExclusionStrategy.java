@@ -60,7 +60,7 @@ public class CircularReferenceExclusionStrategy implements ExclusionStrategy {
 		// They are read and written through resources of their own and have never been part of the snapshot, and the
 		// communications point back at the errand. What the suspension job has announced is its own bookkeeping, and would
 		// otherwise make the next save of the errand read as a change nobody made.
-		Map.entry(ErrandEntity.class, Set.of("tempPreviousStatus", "suspensionEndNotifiedFor", "decisions", "statements", "investigations", "communications")));
+		Map.entry(ErrandEntity.class, Set.of("tempPreviousStatus", "suspensionEndNotifiedFor", "decisions", "statements", "investigations", "notes", "communications")));
 
 	public static CircularReferenceExclusionStrategy create() {
 		return new CircularReferenceExclusionStrategy();

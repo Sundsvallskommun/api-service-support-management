@@ -27,6 +27,8 @@ class SearchableFieldsTest {
 		assertThat(fields.allows("title")).isTrue();
 		assertThat(fields.allows("description")).isTrue();
 		assertThat(fields.allows("communications.subject")).isTrue();
+		assertThat(fields.allows("notes.body")).isTrue();
+		assertThat(fields.allows("notes.participants.name")).isTrue();
 		assertThat(fields.allows("jsonParameters.any.path")).isTrue();
 		assertThat(fields.allows("jsonParametersText")).isTrue();
 	}
@@ -41,6 +43,7 @@ class SearchableFieldsTest {
 		assertThat(fields.refusal("stakeholders.lastName")).contains("Field 'stakeholders'");
 		// A resource carries fields no field of the errand names, and is governed by the resource grant alone
 		assertThat(fields.allows("communications.subject")).isTrue();
+		assertThat(fields.allows("notes.body")).isTrue();
 	}
 
 	@Test
@@ -50,6 +53,8 @@ class SearchableFieldsTest {
 		assertThat(fields.unrestricted()).isFalse();
 		assertThat(fields.refusal("communications.subject")).contains("Resource 'errand/communication'");
 		assertThat(fields.refusal("decisions.title")).contains("Resource 'errand/decision'");
+		assertThat(fields.refusal("notes.body")).contains("Resource 'errand/note'");
+		assertThat(fields.refusal("notes.participants.name")).contains("Resource 'errand/note'");
 		assertThat(fields.allows("title")).isTrue();
 	}
 
@@ -61,6 +66,8 @@ class SearchableFieldsTest {
 	void theNameOfAnObjectFollowsTheResourceItBelongsTo() {
 		assertThat(SearchableFields.of(EVERY_RESOURCE, null).allows("communications")).isTrue();
 		assertThat(SearchableFields.of(Set.of(), null).refusal("communications")).contains("Resource 'errand/communication'");
+		assertThat(SearchableFields.of(EVERY_RESOURCE, null).allows("notes")).isTrue();
+		assertThat(SearchableFields.of(Set.of(), null).refusal("notes")).contains("Resource 'errand/note'");
 	}
 
 	@Test

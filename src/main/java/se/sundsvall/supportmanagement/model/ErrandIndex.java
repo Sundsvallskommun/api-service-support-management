@@ -61,6 +61,7 @@ public final class ErrandIndex {
 	public static final String DECISIONS = "decisions";
 	public static final String STATEMENTS = "statements";
 	public static final String INVESTIGATIONS = "investigations";
+	public static final String NOTES = "notes";
 	public static final String COMMUNICATIONS = "communications";
 
 	// Fields within objects that the search names on its own

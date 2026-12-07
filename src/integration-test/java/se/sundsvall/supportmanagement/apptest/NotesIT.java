@@ -410,7 +410,8 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	/**
-	 * Creating, changing and deleting notes leaves the errand as it was: neither its version nor a revision of it moves.
+	 * Creating, changing and deleting notes, which writes them to the search index in the document of the errand, leaves
+	 * the errand as it was: neither its version, its modified time nor a revision of it moves.
 	 */
 	@Test
 	void test17_notesLeaveTheErrandAlone() {

@@ -136,6 +136,7 @@ public final class ErrandIndexBindings {
 			case STATEMENT -> List.of(ErrandIndex.under(ErrandIndex.STATEMENTS));
 			case INVESTIGATION -> List.of(ErrandIndex.under(ErrandIndex.INVESTIGATIONS));
 			case DECISION -> List.of(ErrandIndex.under(ErrandIndex.DECISIONS));
+			case NOTE -> List.of(ErrandIndex.under(ErrandIndex.NOTES));
 			default -> List.of();
 		};
 	}

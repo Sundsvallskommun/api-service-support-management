@@ -61,7 +61,7 @@ class ErrandIndexModelTest {
 
 	/** Any other name the bindings declare: the objects as objects, the rest as sortable keyword fields. */
 	private static IndexFieldDescriptor anyOther(final String path) {
-		final var objects = Set.of("contactReason", "labels", "stakeholders", "measures", "phases", "parameters", "jsonParameters", "externalTags", "attachments", "communications", "decisions", "statements", "investigations");
+		final var objects = Set.of("contactReason", "labels", "stakeholders", "measures", "phases", "parameters", "jsonParameters", "externalTags", "attachments", "communications", "decisions", "statements", "investigations", "notes");
 		return objects.contains(path) ? objectField(path) : valueField(path, null, true, String.class);
 	}
 

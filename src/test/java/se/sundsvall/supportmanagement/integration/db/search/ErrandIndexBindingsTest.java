@@ -61,10 +61,11 @@ class ErrandIndexBindingsTest {
 	@Test
 	void onlyTheResourcesTheIndexHoldsHaveSearchFields() {
 		assertThat(ErrandIndexBindings.searchFields(ProtectedResource.COMMUNICATION)).containsExactly("communications.");
+		assertThat(ErrandIndexBindings.searchFields(ProtectedResource.NOTE)).containsExactly("notes.");
 		assertThat(ErrandIndexBindings.searchFields(ProtectedResource.JSON_PARAMETER)).containsExactly("jsonParameters.", "jsonParametersText");
 
 		assertThat(Arrays.stream(ProtectedResource.values()).filter(resource -> !ErrandIndexBindings.searchFields(resource).isEmpty()))
 			.allSatisfy(resource -> assertThat(resource.isErrandScoped()).isTrue())
-			.doesNotContain(ProtectedResource.ERRAND, ProtectedResource.NOTE, ProtectedResource.CONVERSATION);
+			.doesNotContain(ProtectedResource.ERRAND, ProtectedResource.NOTE_REVISION, ProtectedResource.CONVERSATION);
 	}
 }

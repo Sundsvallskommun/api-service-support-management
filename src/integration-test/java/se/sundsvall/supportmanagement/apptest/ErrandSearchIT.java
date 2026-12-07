@@ -24,11 +24,15 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.HttpHeaders.LOCATION;
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 import static se.sundsvall.supportmanagement.Constants.SENT_BY_HEADER;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.COMPLETED;
@@ -54,6 +58,10 @@ class ErrandSearchIT extends AbstractAppTest {
 	private static final String LEAK = "NS3-25010001";
 	private static final String INVOICE = "NS3-25020001";
 	private static final String LIGHTING = "NS3-25030001";
+
+	/** The notes of {@link #INVOICE}, and the one it has. */
+	private static final String INVOICE_NOTES_PATH = "/2281/NAMESPACE-3/errands/ee000000-0000-0000-0000-000000005e02/errand-notes";
+	private static final String INVOICE_NOTE_PATH = INVOICE_NOTES_PATH + "/a7000000-0000-0000-0000-000000000901";
 
 	@Autowired
 	private EntityManagerFactory entityManagerFactory;
@@ -520,6 +528,96 @@ class ErrandSearchIT extends AbstractAppTest {
 		assertThat(search(PATH, "lindqvist AND lifecycle:DRAFT")).containsExactly(INVOICE);
 		assertThat(search(PATH, "lifecycle:active")).containsExactlyInAnyOrder(LEAK, LIGHTING);
 		assertThat(search(PATH, "_exists_:lifecycle")).containsExactlyInAnyOrder(LEAK, INVOICE, LIGHTING);
+	}
+
+	/**
+	 * The notes stored with an errand are searched with it: a word of their text in free text and by field, with the
+	 * Swedish stemming of the other text fields, and their other fields and those of their participants by name.
+	 */
+	@Test
+	void test27_notes() {
+		// "betalningar" and the "betalningen" of the body share a stem
+		assertThat(search(PATH, "betalningar")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.body:betalningar")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.subject:avbetalningsplan")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.category:meeting")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.role:caseworker")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.createdBy:han01dle")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.participants.name:holm")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.participants.externalId:gre01hol")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.created:[2025-02-12 TO 2025-02-13}")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.created:[2025-02-13 TO 2025-12-31}")).isEmpty();
+	}
+
+	/**
+	 * A note is searched by what it says now: a new note is found by its words once it is created, a changed one by its
+	 * new words and no longer by the old ones, and a deleted one by none of its words. The index is written as the note
+	 * is, so the search right after the write answers from it.
+	 */
+	@Test
+	void test28_aNoteIsSearchedByWhatItNowSays() {
+		setupCall()
+			.withServicePath(INVOICE_NOTES_PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, "han01dle; type=adAccount")
+			.withRequest("request-create.json")
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest();
+
+		assertThat(search(PATH, "fakturakopia")).containsExactly(INVOICE);
+		assertThat(search(PATH, "notes.subject:påminnelse")).containsExactly(INVOICE);
+
+		setupCall()
+			.withServicePath(INVOICE_NOTE_PATH)
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, "han01dle; type=adAccount")
+			.withRequest("request-change.json")
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		assertThat(search(PATH, "notes.body:betalat")).containsExactly(INVOICE);
+		assertThat(search(PATH, "betalningar")).isEmpty();
+
+		setupCall()
+			.withServicePath(INVOICE_NOTE_PATH)
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, "han01dle; type=adAccount")
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		assertThat(search(PATH, "betalat")).isEmpty();
+		assertThat(search(PATH, "avbetalningsplan")).isEmpty();
+		assertThat(search(PATH, "notes.participants.name:holm")).isEmpty();
+		verifyStubs();
+	}
+
+	/**
+	 * A user whose resource grants reach the errand but not its notes. The errand is found, the words of its note are not,
+	 * and a query naming a field of the notes is refused rather than answered by hit or miss.
+	 */
+	@Test
+	void test29_closedNotesAreNotSearchable() {
+		assertThat(searchAs(RESOURCE_CONTROLLED_PATH, "", "fro02lin")).containsExactly("FL-23020001");
+		assertThat(searchAs(RESOURCE_CONTROLLED_PATH, "ringde", "fro02lin")).isEmpty();
+
+		for (final var query : List.of("notes.body:ringde", "notes.subject:samtal", "_exists_:notes")) {
+			setupCall()
+				.withServicePath(withQuery(RESOURCE_CONTROLLED_PATH, query))
+				.withHeader(SENT_BY_HEADER, "fro02lin; type=adAccount")
+				.withHttpMethod(GET)
+				.withExpectedResponseStatus(FORBIDDEN)
+				.withExpectedResponse("response-closed-resource.json")
+				.sendRequestAndVerifyResponse();
+		}
+	}
+
+	/**
+	 * The same namespace, for a user whose grants reach the notes as well.
+	 */
+	@Test
+	void test30_openNotesAreSearchable() {
+		assertThat(searchAs(RESOURCE_CONTROLLED_PATH, "ringde", "not01red")).containsExactly("FL-23020001");
+		assertThat(searchAs(RESOURCE_CONTROLLED_PATH, "notes.body:ringde", "not01red")).containsExactly("FL-23020001");
 	}
 
 	private List<String> search(final String path, final String query) {
