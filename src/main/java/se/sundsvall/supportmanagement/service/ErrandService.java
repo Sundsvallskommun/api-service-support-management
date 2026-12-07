@@ -490,8 +490,10 @@ public class ErrandService {
 	 * of the process of the errand when it has one, and no key when it has none. What is removed is the same in both cases,
 	 * and is held in {@link #removeErrand(ErrandEntity, List)}.
 	 * <p>
-	 * Runs in a transaction of its own, so that an errand that cannot be removed neither rolls back the errands already
-	 * removed nor stops the run. An errand that is already gone is not an error, and is answered with false.
+	 * The errand is locked before anything else is read, so a write to it under way, a note included, is waited for and
+	 * removed along with the rest. Runs in a transaction of its own, so that an errand that cannot be removed neither
+	 * rolls back the errands already removed nor stops the run. An errand that is already gone is not an error, and is
+	 * answered with false.
 	 *
 	 * @param  namespace      namespace of the errand.
 	 * @param  municipalityId id of the municipality of the errand.
@@ -500,7 +502,7 @@ public class ErrandService {
 	 */
 	@Transactional(propagation = REQUIRES_NEW)
 	public boolean purgeErrand(final String namespace, final String municipalityId, final String id) {
-		final var entity = repository.findByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId).orElse(null);
+		final var entity = repository.findWithLockingByIdAndNamespaceAndMunicipalityId(id, namespace, municipalityId).orElse(null);
 
 		if (isNull(entity)) {
 			return false;
@@ -531,8 +533,8 @@ public class ErrandService {
 	}
 
 	/**
-	 * Removes an errand: everything hanging off it, its revisions and the errand row itself. Used by both the single
-	 * errand delete and the retention purge.
+	 * Removes an errand: everything hanging off it, its revisions, the revisions of its notes and the errand row itself.
+	 * Used by both the single errand delete and the retention purge.
 	 *
 	 * @param entity        the errand to remove.
 	 * @param attachmentIds ids of the attachments to remove along with it.
@@ -541,6 +543,8 @@ public class ErrandService {
 		errandDataDeleter.deleteRelatedData(entity, attachmentIds);
 
 		revisionService.deleteErrandRevisions(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
+		// Before the errand row: the notes cascade away with it, and their revisions are found through them
+		revisionService.deleteNoteRevisionsOfErrand(entity.getNamespace(), entity.getMunicipalityId(), entity.getId());
 
 		repository.deleteById(entity.getId());
 	}

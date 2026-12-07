@@ -19,9 +19,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.supportmanagement.api.model.revision.Operation;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
+import se.sundsvall.supportmanagement.integration.db.NoteRepository;
 import se.sundsvall.supportmanagement.integration.db.RevisionRepository;
 import se.sundsvall.supportmanagement.integration.db.model.AttachmentDataEntity;
 import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
@@ -30,6 +32,8 @@ import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandLabelEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.IdProjection;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.RevisionEntity;
 import se.sundsvall.supportmanagement.integration.db.model.StakeholderEntity;
 import se.sundsvall.supportmanagement.integration.notes.NotesClient;
@@ -47,11 +51,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.supportmanagement.service.mapper.RevisionMapper.toSerializedSnapshot;
@@ -64,6 +70,8 @@ class RevisionServiceTest {
 	private static final String MUNICIPALITY_ID = "2281";
 
 	private static final String ERRAND_ID = "errandId";
+
+	private static final String NOTE_ID = "5f79a808-0ef3-4985-99b9-b12f23e202a7";
 
 	@Mock
 	private RevisionRepository revisionRepositoryMock;
@@ -79,6 +87,9 @@ class RevisionServiceTest {
 
 	@Mock
 	private ChunkedDeleter chunkedDeleterMock;
+
+	@Mock
+	private NoteRepository noteRepositoryMock;
 
 	@InjectMocks
 	private RevisionService service;
@@ -600,6 +611,191 @@ class RevisionServiceTest {
 		assertThat(result.getOperations()).hasSize(1);
 	}
 
+	@Test
+	@DisplayName("Verification that a note without revisions gets revision 0, of the type NoteEntity and holding the snapshot of the note")
+	void createNoteRevisionWhenTheNoteHasNone() {
+		final var note = createNoteEntity("body");
+		when(revisionRepositoryMock.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(NAMESPACE, MUNICIPALITY_ID, NOTE_ID)).thenReturn(Optional.empty());
+		when(revisionRepositoryMock.save(any(RevisionEntity.class))).thenAnswer(invocation -> invocation.<RevisionEntity>getArgument(0).withId("revisionId"));
+
+		final var result = service.createNoteRevision(note);
+
+		verify(revisionRepositoryMock).save(entityCaptor.capture());
+		assertThat(entityCaptor.getValue()).satisfies(revision -> {
+			assertThat(revision.getEntityId()).isEqualTo(NOTE_ID);
+			assertThat(revision.getEntityType()).isEqualTo("NoteEntity");
+			assertThat(revision.getNamespace()).isEqualTo(NAMESPACE);
+			assertThat(revision.getMunicipalityId()).isEqualTo(MUNICIPALITY_ID);
+			assertThat(revision.getVersion()).isZero();
+			assertThat(revision.getSerializedSnapshot()).isEqualTo(toSerializedSnapshot(note));
+		});
+		assertThat(result.previous()).isNull();
+		assertThat(result.latest()).extracting(Revision::getId, Revision::getVersion).containsExactly("revisionId", 0);
+	}
+
+	@Test
+	@DisplayName("Verification that a note that differs from its latest revision gets the next version, and the latest revision is returned as the previous one")
+	void createNoteRevisionWhenTheNoteDiffersFromItsLatestRevision() {
+		final var note = createNoteEntity("new body");
+		when(revisionRepositoryMock.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(NAMESPACE, MUNICIPALITY_ID, NOTE_ID))
+			.thenReturn(Optional.of(createRevisionEntity().withId("previousId").withVersion(2).withSerializedSnapshot(toSerializedSnapshot(createNoteEntity("old body")))));
+		when(revisionRepositoryMock.save(any(RevisionEntity.class))).thenAnswer(invocation -> invocation.<RevisionEntity>getArgument(0).withId("revisionId"));
+
+		final var result = service.createNoteRevision(note);
+
+		verify(revisionRepositoryMock).save(entityCaptor.capture());
+		assertThat(entityCaptor.getValue().getVersion()).isEqualTo(3);
+		assertThat(result.previous()).extracting(Revision::getId, Revision::getVersion).containsExactly("previousId", 2);
+		assertThat(result.latest()).extracting(Revision::getId, Revision::getVersion).containsExactly("revisionId", 3);
+	}
+
+	@Test
+	@DisplayName("Verification that a note that differs from its latest revision only in its modified time, or in having no participants rather than an empty list of them, gets no revision")
+	void createNoteRevisionWhenOnlyWhatIsNotComparedDiffers() {
+		final var note = createNoteEntity("body").withModified(OffsetDateTime.now()).withParticipants(List.of());
+		when(revisionRepositoryMock.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(NAMESPACE, MUNICIPALITY_ID, NOTE_ID))
+			.thenReturn(Optional.of(createRevisionEntity().withSerializedSnapshot(toSerializedSnapshot(createNoteEntity("body").withParticipants(null)))));
+
+		assertThat(service.createNoteRevision(note)).isNull();
+
+		verify(revisionRepositoryMock, never()).save(any());
+	}
+
+	@Test
+	void getLatestNoteRevision() {
+		when(revisionRepositoryMock.findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(NAMESPACE, MUNICIPALITY_ID, NOTE_ID)).thenReturn(Optional.of(createRevisionEntity().withVersion(4)));
+
+		assertThat(service.getLatestNoteRevision(createNoteEntity("body"))).extracting(Revision::getId, Revision::getVersion).containsExactly("revisionId", 4);
+	}
+
+	@Test
+	void getLatestNoteRevisionOfANoteWithoutRevisions() {
+		assertThat(service.getLatestNoteRevision(createNoteEntity("body"))).isNull();
+
+		verify(revisionRepositoryMock).findFirstByNamespaceAndMunicipalityIdAndEntityIdOrderByVersionDesc(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+	}
+
+	@Test
+	void getStoredNoteRevisions() {
+		when(noteRepositoryMock.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(true);
+		when(revisionRepositoryMock.findAllByNamespaceAndMunicipalityIdAndEntityIdOrderByVersion(NAMESPACE, MUNICIPALITY_ID, NOTE_ID))
+			.thenReturn(List.of(createRevisionEntity().withVersion(0), createRevisionEntity().withVersion(1)));
+
+		final var result = service.getStoredNoteRevisions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID);
+
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.NOTE_REVISION, LR);
+		assertThat(result).extracting(Revision::getVersion).containsExactly(0, 1);
+		verifyNoInteractions(notesClientMock, errandNoteServiceMock);
+	}
+
+	@Test
+	@DisplayName("Verification that the revisions of a note that is not one of the notes of the errand are answered with 404, and are not read")
+	void getStoredNoteRevisionsOfANoteOfAnotherErrand() {
+		final var e = assertThrows(ThrowableProblem.class, () -> service.getStoredNoteRevisions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID));
+
+		assertThat(e.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(e.getMessage()).isEqualTo("Not Found: A note with id '" + NOTE_ID + "' could not be found in errand with id '" + ERRAND_ID + "'");
+		verify(noteRepositoryMock).existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID);
+		verifyNoInteractions(revisionRepositoryMock);
+	}
+
+	@Test
+	@DisplayName("Verification that the errand is checked, for the revisions of its notes, before the note is looked for")
+	void getStoredNoteRevisionsWithoutAccess() {
+		doThrow(Problem.valueOf(FORBIDDEN, "forbidden")).when(accessControlServiceMock)
+			.verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.NOTE_REVISION, LR);
+
+		final var e = assertThrows(ThrowableProblem.class, () -> service.getStoredNoteRevisions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID));
+
+		assertThat(e.getStatus()).isEqualTo(FORBIDDEN);
+		verifyNoInteractions(noteRepositoryMock, revisionRepositoryMock);
+	}
+
+	@Test
+	void compareStoredNoteRevisionVersions() {
+		when(noteRepositoryMock.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(true);
+		when(revisionRepositoryMock.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(NAMESPACE, MUNICIPALITY_ID, NOTE_ID, 0))
+			.thenReturn(Optional.of(createRevisionEntity().withSerializedSnapshot(toSerializedSnapshot(createNoteEntity("old body")))));
+		when(revisionRepositoryMock.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(NAMESPACE, MUNICIPALITY_ID, NOTE_ID, 1))
+			.thenReturn(Optional.of(createRevisionEntity().withSerializedSnapshot(toSerializedSnapshot(createNoteEntity("new body").withModified(OffsetDateTime.now())))));
+
+		final var result = service.compareStoredNoteRevisionVersions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, 0, 1);
+
+		verify(accessControlServiceMock).verifyExistingErrandAndAuthorization(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ProtectedResource.NOTE_REVISION, LR);
+		assertThat(result.getOperations())
+			.extracting(Operation::getOp, Operation::getPath, Operation::getValue, Operation::getFromValue)
+			.containsExactly(tuple("replace", "/body", "new body", "old body"));
+	}
+
+	@Test
+	void compareStoredNoteRevisionVersionsOfAVersionThatDoesNotExist() {
+		when(noteRepositoryMock.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(true);
+		when(revisionRepositoryMock.findByNamespaceAndMunicipalityIdAndEntityIdAndVersion(NAMESPACE, MUNICIPALITY_ID, NOTE_ID, 0)).thenReturn(Optional.of(createRevisionEntity()));
+
+		final var e = assertThrows(ThrowableProblem.class, () -> service.compareStoredNoteRevisionVersions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, 0, 7));
+
+		assertThat(e.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(e.getMessage()).isEqualTo("Not Found: The version requested for the target revision does not exist");
+	}
+
+	@Test
+	void compareStoredNoteRevisionVersionsOfANoteOfAnotherErrand() {
+		final var e = assertThrows(ThrowableProblem.class, () -> service.compareStoredNoteRevisionVersions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, 0, 1));
+
+		assertThat(e.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(e.getMessage()).isEqualTo("Not Found: A note with id '" + NOTE_ID + "' could not be found in errand with id '" + ERRAND_ID + "'");
+		verifyNoInteractions(revisionRepositoryMock);
+	}
+
+	@Test
+	@DisplayName("Verification that the revisions of a note are removed a chunk at a time, reading only their ids")
+	void deleteNoteRevisions() {
+		when(revisionRepositoryMock.findIdsByNamespaceAndMunicipalityIdAndEntityId(NAMESPACE, MUNICIPALITY_ID, NOTE_ID)).thenReturn(List.of(idProjection("first"), idProjection("second")));
+		runChunksImmediately();
+
+		service.deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+
+		verify(chunkedDeleterMock).deleteInChunks(eq(List.of("first", "second")), any());
+		verify(revisionRepositoryMock).deleteAllByIdInBatch(List.of("first", "second"));
+		verifyNoInteractions(accessControlServiceMock);
+	}
+
+	@Test
+	@DisplayName("Verification that the revisions of every note of the errand are removed a chunk at a time, the notes and the revisions both found by their ids alone")
+	void deleteNoteRevisionsOfErrand() {
+		when(noteRepositoryMock.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID)).thenReturn(List.of(idProjection("note-1"), idProjection("note-2")));
+		when(revisionRepositoryMock.findIdsByNamespaceAndMunicipalityIdAndEntityIdIn(NAMESPACE, MUNICIPALITY_ID, List.of("note-1", "note-2")))
+			.thenReturn(List.of(idProjection("first"), idProjection("second"), idProjection("third")));
+		runChunksImmediately();
+
+		service.deleteNoteRevisionsOfErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
+
+		verify(chunkedDeleterMock).deleteInChunks(eq(List.of("first", "second", "third")), any());
+		verify(revisionRepositoryMock).deleteAllByIdInBatch(List.of("first", "second", "third"));
+		verifyNoInteractions(accessControlServiceMock);
+	}
+
+	@Test
+	void deleteNoteRevisionsOfErrandWithoutNotes() {
+		service.deleteNoteRevisionsOfErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
+
+		verify(noteRepositoryMock).findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
+		verifyNoInteractions(revisionRepositoryMock, chunkedDeleterMock);
+	}
+
+	private static NoteEntity createNoteEntity(final String body) {
+		return NoteEntity.create()
+			.withId(NOTE_ID)
+			.withNamespace(NAMESPACE)
+			.withMunicipalityId(MUNICIPALITY_ID)
+			.withRole("FIRST_LINE_SUPPORT")
+			.withSubject("subject")
+			.withBody(body)
+			.withParticipants(List.of(NoteParticipantEmbeddable.create().withName("Kim")))
+			.withCreatedBy("joe01doe")
+			.withCreated(OffsetDateTime.parse("2026-01-01T10:00:00+01:00"));
+	}
+
 	private ErrandEntity createErrandEntity() {
 		final var randomBytes = new byte[30];
 		new Random().nextBytes(randomBytes);
@@ -641,7 +837,7 @@ class RevisionServiceTest {
 		service.deleteErrandRevisions(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID);
 
 		verify(chunkedDeleterMock).deleteInChunks(eq(List.of("first", "second")), any());
-		verify(revisionRepositoryMock).deleteAllById(List.of("first", "second"));
+		verify(revisionRepositoryMock).deleteAllByIdInBatch(List.of("first", "second"));
 		verify(revisionRepositoryMock, never()).findAllByNamespaceAndMunicipalityIdAndEntityIdOrderByVersion(any(), any(), any());
 		verifyNoInteractions(accessControlServiceMock);
 	}

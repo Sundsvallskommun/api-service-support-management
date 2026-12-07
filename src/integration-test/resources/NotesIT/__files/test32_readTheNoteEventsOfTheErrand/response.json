@@ -1,0 +1,155 @@
+{
+	"number": 0,
+	"last": true,
+	"size": 20,
+	"numberOfElements": 3,
+	"totalPages": 1,
+	"pageable": {
+		"paged": true,
+		"pageNumber": 0,
+		"offset": 0,
+		"pageSize": 20,
+		"unpaged": false,
+		"sort": [
+			{
+				"nullHandling": "NATIVE",
+				"ignoreCase": false,
+				"property": "created",
+				"ascending": true,
+				"descending": false,
+				"direction": "ASC"
+			}
+		]
+	},
+	"sort": [
+		{
+			"nullHandling": "NATIVE",
+			"ignoreCase": false,
+			"property": "created",
+			"ascending": true,
+			"descending": false,
+			"direction": "ASC"
+		}
+	],
+	"content": [
+		{
+			"id": "e1000000-0000-0000-0000-000000000001",
+			"owner": "SupportManagement",
+			"metadata": [
+				{
+					"key": "CaseId",
+					"value": "PRH-2026-000123"
+				},
+				{
+					"key": "NoteId",
+					"value": "a7000000-0000-0000-0000-000000000001"
+				},
+				{
+					"key": "CurrentRevision",
+					"value": "c1000000-0000-0000-0000-000000000001"
+				},
+				{
+					"key": "CurrentVersion",
+					"value": "0"
+				},
+				{
+					"key": "Namespace",
+					"value": "NAMESPACE-ARTEFACT"
+				},
+				{
+					"key": "ExecutedBy",
+					"value": "jane02doe"
+				}
+			],
+			"historyReference": "c1000000-0000-0000-0000-000000000001",
+			"sourceType": "Note",
+			"subType": "NOTE",
+			"created": "2026-02-01T10:00:00+01:00",
+			"type": "UPDATE",
+			"message": "Ärendenotering har uppdaterats."
+		},
+		{
+			"id": "e1000000-0000-0000-0000-000000000002",
+			"owner": "SupportManagement",
+			"metadata": [
+				{
+					"key": "CaseId",
+					"value": "PRH-2026-000123"
+				},
+				{
+					"key": "NoteId",
+					"value": "a7000000-0000-0000-0000-000000000001"
+				},
+				{
+					"key": "CurrentRevision",
+					"value": "c1000000-0000-0000-0000-000000000002"
+				},
+				{
+					"key": "CurrentVersion",
+					"value": "1"
+				},
+				{
+					"key": "Namespace",
+					"value": "NAMESPACE-ARTEFACT"
+				},
+				{
+					"key": "ExecutedBy",
+					"value": "jane02doe"
+				},
+				{
+					"key": "PreviousRevision",
+					"value": "c1000000-0000-0000-0000-000000000001"
+				},
+				{
+					"key": "PreviousVersion",
+					"value": "0"
+				}
+			],
+			"historyReference": "c1000000-0000-0000-0000-000000000002",
+			"sourceType": "Note",
+			"subType": "NOTE",
+			"created": "2026-02-02T10:00:00+01:00",
+			"type": "UPDATE",
+			"message": "Ärendenotering har uppdaterats."
+		},
+		{
+			"id": "e1000000-0000-0000-0000-000000000003",
+			"owner": "SupportManagement",
+			"metadata": [
+				{
+					"key": "CaseId",
+					"value": "PRH-2026-000123"
+				},
+				{
+					"key": "NoteId",
+					"value": "a7000000-0000-0000-0000-000000000001"
+				},
+				{
+					"key": "CurrentRevision",
+					"value": "c1000000-0000-0000-0000-000000000002"
+				},
+				{
+					"key": "CurrentVersion",
+					"value": "1"
+				},
+				{
+					"key": "Namespace",
+					"value": "NAMESPACE-ARTEFACT"
+				},
+				{
+					"key": "ExecutedBy",
+					"value": "jane02doe"
+				}
+			],
+			"historyReference": "c1000000-0000-0000-0000-000000000002",
+			"sourceType": "Note",
+			"subType": "NOTE",
+			"created": "2026-02-03T10:00:00+01:00",
+			"type": "DELETE",
+			"message": "Ärendenotering har raderats."
+		}
+	],
+	"first": true,
+	"totalElements": 3,
+	"empty": false
+}

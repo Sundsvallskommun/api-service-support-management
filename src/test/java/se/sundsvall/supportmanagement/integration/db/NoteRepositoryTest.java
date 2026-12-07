@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
+import se.sundsvall.supportmanagement.integration.db.model.IdProjection;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
 
@@ -68,6 +69,28 @@ class NoteRepositoryTest {
 		assertThat(noteRepository.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID, "note-1")).isEmpty();
 		assertThat(noteRepository.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, "2305", ERRAND_ID, "note-1")).isEmpty();
 		assertThat(noteRepository.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, "note-other-errand")).isEmpty();
+	}
+
+	@Test
+	@DisplayName("Verification that a note is said to exist through its own errand, namespace and municipality, and through no other")
+	void existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId() {
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, "note-1")).isTrue();
+
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, "ERRAND_ID-2", "note-1")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID, "note-1")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, "2305", ERRAND_ID, "note-1")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, "note-other-errand")).isFalse();
+	}
+
+	@Test
+	@DisplayName("Verification that the ids of the notes of an errand are those of its own notes alone")
+	void findIdsByNamespaceAndMunicipalityIdAndErrandEntityId() {
+		assertThat(noteRepository.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID))
+			.extracting(IdProjection::getId)
+			.containsExactlyInAnyOrder("note-1", "note-2", "note-3a", "note-3b");
+
+		assertThat(noteRepository.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID)).isEmpty();
+		assertThat(noteRepository.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(NAMESPACE, "2305", ERRAND_ID)).isEmpty();
 	}
 
 	@Test

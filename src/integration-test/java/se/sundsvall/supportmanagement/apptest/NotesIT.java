@@ -11,7 +11,13 @@ import org.springframework.test.context.jdbc.SqlMergeMode;
 import se.sundsvall.dept44.test.AbstractAppTest;
 import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import se.sundsvall.supportmanagement.Application;
+import se.sundsvall.supportmanagement.api.model.revision.Revision;
+import tools.jackson.core.type.TypeReference;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.ETAG;
 import static org.springframework.http.HttpHeaders.IF_MATCH;
@@ -54,6 +60,7 @@ class NotesIT extends AbstractAppTest {
 	private static final String ERRAND_PATH = "/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + ERRAND_ID;
 	private static final String PATH = ERRAND_PATH + "/errand-notes";
 	private static final String RESOURCE_CONTROLLED_PATH = "/2506/NAMESPACE-2507/errands/9b2a7c14-3d5e-4f60-8a91-2c3d4e5f6a7b/errand-notes";
+	private static final String RESOURCE_CONTROLLED_NOTE = "a7000000-0000-0000-0000-000000000005";
 	private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 	private static final String REQUEST_FILE = "request.json";
@@ -73,6 +80,8 @@ class NotesIT extends AbstractAppTest {
 		        'Samtal', 'Ett samtal om det andra ärendet.', '2026-01-01 10:00:00.000', 'joe01doe', 0);
 		""";
 	private static final String SOFT_DELETED = "update errand set deleted = '2026-01-05 10:00:00.000', deleted_by = 'joe01doe' where id = '" + ERRAND_ID + "';";
+	private static final String CASE_ID = "INSERT INTO external_tag(errand_id, `key`, `value`) VALUES ('" + ERRAND_ID + "', 'CaseId', 'PRH-2026-000123');";
+	private static final String ASSIGNED = "update errand set assigned_user_id = 'ass01ign' where id = '" + ERRAND_ID + "';";
 
 	private static final String LOGGED_BODY = "Sökanden berättade i förtroende om sin sjukdom.";
 	private static final String LOGGED_NAME = "Robin Nyberg";
@@ -83,6 +92,10 @@ class NotesIT extends AbstractAppTest {
 
 	private static String notePath(final String noteId) {
 		return PATH + "/" + noteId;
+	}
+
+	private static String revisionsPath(final String noteId) {
+		return notePath(noteId) + "/revisions";
 	}
 
 	/**
@@ -192,7 +205,7 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponseHeader(ETAG, List.of("1"))
 			.withJsonAssertOptions(null)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
@@ -236,7 +249,7 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponseHeader(ETAG, List.of("2"))
 			.withJsonAssertOptions(null)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
 		setupCall()
 			.withServicePath(notePath(NOTE_2))
@@ -245,6 +258,16 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponseHeader(ETAG, List.of("2"))
 			.withJsonAssertOptions(null)
 			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		wiremock.verify(0, postRequestedFor(urlPathMatching("/api-eventlog/.*")));
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_2))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(REVISIONS_RESPONSE_FILE)
 			.sendRequestAndVerifyResponse();
 	}
 
@@ -527,13 +550,273 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponseHeader(ETAG, List.of("1"))
 			.withJsonAssertOptions(null)
 			.withExpectedResponse(RESPONSE_FILE)
-			.sendRequestAndVerifyResponse();
+			.sendRequest();
 
 		setupCall()
 			.withServicePath(notePath(NOTE_1))
 			.withHttpMethod(GET)
 			.withExpectedResponseStatus(OK)
 			.withExpectedResponseHeader(ETAG, List.of("1"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Creating a note writes revision 0 of it, and an event pointing at that revision under the errand.
+	 */
+	@Test
+	@Sql(statements = CASE_ID)
+	void test24_createNoteWritesRevisionZero() {
+		final var location = setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest()
+			.getResponseHeaders()
+			.getLocation()
+			.getPath();
+		final var noteId = location.substring(location.lastIndexOf('/') + 1);
+
+		final var revisions = setupCall()
+			.withServicePath(location + "/revisions")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(REVISIONS_RESPONSE_FILE)
+			.sendRequest()
+			.andReturnBody(new TypeReference<List<Revision>>() {});
+
+		assertThat(revisions).extracting(Revision::getEntityId).containsExactly(noteId);
+		final var revisionId = revisions.getFirst().getId();
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-eventlog/" + MUNICIPALITY_ID + "/" + ERRAND_ID))
+			.withRequestBody(matchingJsonPath("$.metadata[?(@.key == 'NoteId' && @.value == '" + noteId + "')]"))
+			.withRequestBody(matchingJsonPath("$.metadata[?(@.key == 'CurrentRevision' && @.value == '" + revisionId + "')]"))
+			.withRequestBody(matchingJsonPath("$[?(@.historyReference == '" + revisionId + "')]")));
+
+		verifyStubs();
+	}
+
+	/**
+	 * A note without revisions gets revision 0 at its first change and an event without a previous revision. Its next
+	 * change gets the next version, the difference between them is that of the text, and deleting the note writes an event
+	 * pointing at its latest revision.
+	 */
+	@Test
+	@Sql(statements = CASE_ID)
+	void test25_changesOfANoteWriteRevisionsAndEvents() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest("request-first.json")
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest("request-second.json")
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(REVISIONS_RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_1) + "/difference?source=0&target=1")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse("difference.json")
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test26_differenceOfAVersionThatDoesNotExist() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_1) + "/difference?source=0&target=1")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The revisions of a note are reached through its own errand only, also within the namespace.
+	 */
+	@Test
+	@Sql(statements = {
+		OTHER_ERRAND, NOTE_ON_OTHER_ERRAND
+	})
+	void test27_revisionsOfANoteThroughAnotherErrand() {
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_OF_OTHER_ERRAND))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_OF_OTHER_ERRAND) + "/difference?source=0&target=1")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	@Sql(statements = SOFT_DELETED)
+	void test28_revisionsOfANoteOfASoftDeletedErrand() {
+		setupCall()
+			.withServicePath(revisionsPath(NOTE_1))
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * A grant of the notes does not reach their revisions.
+	 */
+	@Test
+	void test29_readRevisionsWithoutRevisionGrant() {
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/revisions")
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "notr03ead; type=adAccount")
+			.withExpectedResponseStatus(FORBIDDEN)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test30_readRevisionsWithRevisionGrant() {
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/revisions")
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, "revlr01; type=adAccount")
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * An event log answering with an error leaves the note written.
+	 */
+	@Test
+	void test31_eventLogAnsweringWithAnErrorLeavesTheNoteWritten() {
+		final var headers = setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest()
+			.getResponseHeaders();
+
+		setupCall()
+			.withServicePath(headers.getLocation().getPath())
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The events the event log holds for the notes of the errand are listed with the events of the errand.
+	 */
+	@Test
+	void test32_readTheNoteEventsOfTheErrand() {
+		setupCall()
+			.withServicePath(ERRAND_PATH + "/events?sort=created,ASC")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The user the errand is assigned to is notified of a note written by another.
+	 */
+	@Test
+	@Sql(statements = ASSIGNED)
+	void test33_theAssigneeIsNotifiedOfANote() {
+		setupCall()
+			.withServicePath(PATH)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(ERRAND_PATH + "/notifications")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * The user the errand is assigned to is notified of the deletion of a note that has revisions.
+	 */
+	@Test
+	@Sql(statements = ASSIGNED)
+	void test34_theAssigneeIsNotifiedOfADeletedNote() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(ERRAND_PATH + "/notifications")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
 			.withJsonAssertOptions(null)
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequestAndVerifyResponse();

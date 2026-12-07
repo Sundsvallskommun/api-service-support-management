@@ -211,6 +211,15 @@ class ErrandsRepositoryTest {
 	}
 
 	@Test
+	void findWithLockingByIdAndNamespaceAndMunicipalityId() {
+		final var errand = errandsRepository.save(ErrandEntity.create().withNamespace("LOCKING").withMunicipalityId(MUNICIPALITY_ID).withErrandNumber("LOCKED-1"));
+
+		assertThat(errandsRepository.findWithLockingByIdAndNamespaceAndMunicipalityId(errand.getId(), "LOCKING", MUNICIPALITY_ID)).get().extracting(ErrandEntity::getId).isEqualTo(errand.getId());
+		assertThat(errandsRepository.findWithLockingByIdAndNamespaceAndMunicipalityId(errand.getId(), "OTHER-NAMESPACE", MUNICIPALITY_ID)).isEmpty();
+		assertThat(errandsRepository.findWithLockingByIdAndNamespaceAndMunicipalityId(errand.getId(), "LOCKING", "2262")).isEmpty();
+	}
+
+	@Test
 	void deletedBefore() {
 		final var cutoff = OffsetDateTime.now().minusDays(30);
 		final var ids = List.of(

@@ -1,6 +1,7 @@
 package se.sundsvall.supportmanagement.service.mapper;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,8 @@ import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandLabelEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.RevisionEntity;
 
 import static java.util.Collections.emptyList;
@@ -39,13 +42,14 @@ class RevisionMapperTest {
 	private static final String SNAPSHOT = "snapshot";
 	private static final String ENTITY_TYPE = "entityType";
 	private static final OffsetDateTime CREATED = OffsetDateTime.now();
+	private static final String NOTE_UUID = randomUUID().toString();
 
 	@Autowired
 	private ErrandsRepository errandsRepository;
 
 	@Test
 	void toRevisionEntity() {
-		final var revision = RevisionMapper.toRevisionEntity(createErrandEntity(), 5);
+		final var revision = RevisionMapper.toRevisionEntity(createErrandEntity());
 
 		assertThat(revision).isNotNull();
 		assertThat(revision.getCreated()).isNull();
@@ -53,7 +57,7 @@ class RevisionMapperTest {
 		assertThat(revision.getEntityType()).isEqualTo(ErrandEntity.class.getSimpleName());
 		assertThat(revision.getId()).isNull();
 		assertThat(revision.getSerializedSnapshot()).isEqualToIgnoringNewLines("{\"id\":\"" + ENTITY_UUID + "\",\"description\":\"" + DESCRIPTION_VALUE + "\"}");
-		assertThat(revision.getVersion()).isEqualTo(5);
+		assertThat(revision.getVersion()).isNull();
 	}
 
 	@Test
@@ -98,7 +102,49 @@ class RevisionMapperTest {
 
 	@Test
 	void toSerializedSnapshotFromNull() {
-		assertThat(RevisionMapper.toSerializedSnapshot(null)).isNull();
+		assertThat(RevisionMapper.toSerializedSnapshot((ErrandEntity) null)).isNull();
+	}
+
+	@Test
+	void toRevisionEntityOfANote() {
+		final var revision = RevisionMapper.toRevisionEntity(createNoteEntity());
+
+		assertThat(revision.getCreated()).isNull();
+		assertThat(revision.getId()).isNull();
+		assertThat(revision.getEntityId()).isEqualTo(NOTE_UUID);
+		assertThat(revision.getEntityType()).isEqualTo("NoteEntity");
+		assertThat(revision.getNamespace()).isEqualTo("NAMESPACE.1");
+		assertThat(revision.getMunicipalityId()).isEqualTo("2281");
+		assertThat(revision.getVersion()).isNull();
+		assertThat(revision.getSerializedSnapshot()).isEqualTo(RevisionMapper.toSerializedSnapshot(createNoteEntity()));
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note holds its fields and its participants, in their order, but not its version")
+	void toSerializedSnapshotOfANote() {
+		assertThat(RevisionMapper.toSerializedSnapshot(createNoteEntity())).isEqualToIgnoringNewLines("""
+			{"id":"%s","municipalityId":"2281","namespace":"NAMESPACE.1","role":"FIRST_LINE_SUPPORT","subject":"Samtal","body":"Sökanden ringde.","category":"PHONE_CALL",\
+			"participants":[{"name":"Kim Andersson","organizationName":"Miljökontoret","externalIdType":"EMPLOYEE_ID","externalId":"kim01and","role":"Inspektör"},{"name":"Lo Svensson"}],\
+			"createdBy":"joe01doe","modifiedBy":"lis04son","created":"2026-01-01T10:00:00+01:00","modified":"2026-01-02T11:00:00+01:00"}""".formatted(NOTE_UUID));
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note holds neither the errand nor the content of its attachments, though the note points at an errand that has them")
+	void toSerializedSnapshotOfANoteLeavesOutTheErrand() {
+		final var errand = errandsRepository.getReferenceById("ERRAND_ID-1");
+		final var note = createNoteEntity().withErrandEntity(errand);
+
+		assertThat(RevisionMapper.toSerializedSnapshot(note))
+			.isEqualTo(RevisionMapper.toSerializedSnapshot(createNoteEntity()))
+			.doesNotContain("ERRAND_ID-1")
+			.doesNotContain("ATTACHMENT_ID-1")
+			.doesNotContain("errandEntity")
+			.doesNotContain("attachment");
+	}
+
+	@Test
+	void toSerializedSnapshotOfANoteFromNull() {
+		assertThat(RevisionMapper.toSerializedSnapshot((NoteEntity) null)).isNull();
 	}
 
 	@Test
@@ -173,5 +219,24 @@ class RevisionMapperTest {
 		return ErrandEntity.create()
 			.withId(ENTITY_UUID)
 			.withDescription(DESCRIPTION_VALUE);
+	}
+
+	private static NoteEntity createNoteEntity() {
+		return NoteEntity.create()
+			.withId(NOTE_UUID)
+			.withMunicipalityId("2281")
+			.withNamespace("NAMESPACE.1")
+			.withRole("FIRST_LINE_SUPPORT")
+			.withSubject("Samtal")
+			.withBody("Sökanden ringde.")
+			.withCategory("PHONE_CALL")
+			.withParticipants(List.of(
+				NoteParticipantEmbeddable.create().withName("Kim Andersson").withOrganizationName("Miljökontoret").withExternalIdType("EMPLOYEE_ID").withExternalId("kim01and").withRole("Inspektör"),
+				NoteParticipantEmbeddable.create().withName("Lo Svensson")))
+			.withCreatedBy("joe01doe")
+			.withModifiedBy("lis04son")
+			.withCreated(OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.ofHours(1)))
+			.withModified(OffsetDateTime.of(2026, 1, 2, 11, 0, 0, 0, ZoneOffset.ofHours(1)))
+			.withVersion(4L);
 	}
 }

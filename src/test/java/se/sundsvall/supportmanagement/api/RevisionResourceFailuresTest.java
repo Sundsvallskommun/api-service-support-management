@@ -27,6 +27,8 @@ class RevisionResourceFailuresTest {
 
 	private static final String ERRAND_NOTES_PATH = "{municipalityId}/{namespace}/errands/{errandId}/notes/{noteId}/revisions";
 
+	private static final String STORED_NOTES_PATH = "{municipalityId}/{namespace}/errands/{errandId}/errand-notes/{noteId}/revisions";
+
 	@Autowired
 	private RevisionService revisionServiceMock;
 
@@ -379,6 +381,103 @@ class RevisionResourceFailuresTest {
 		assertThat(response.getViolations())
 			.extracting(Violation::field, Violation::message)
 			.containsExactly(tuple("getErrandNoteDiffByVersions.target", "must be between 0 and 2147483647"));
+
+		verifyNoInteractions(revisionServiceMock);
+	}
+
+	// ==============================================================================================================
+	// REVISIONS OF NOTES STORED IN SUPPORTMANAGEMENT, FAILURE TESTS
+	// ==============================================================================================================
+
+	@Test
+	void getStoredNoteRevisionsByInvalidErrandId() {
+		final var response = webTestClient.get().uri(builder -> builder.path(STORED_NOTES_PATH)
+			.build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "invalid", "noteId", randomUUID().toString())))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectHeader().contentType(APPLICATION_PROBLEM_JSON)
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("getStoredNoteRevisions.errandId", "not a valid UUID"));
+
+		verifyNoInteractions(revisionServiceMock);
+	}
+
+	@Test
+	void getStoredNoteRevisionsByInvalidNoteId() {
+		final var response = webTestClient.get().uri(builder -> builder.path(STORED_NOTES_PATH)
+			.build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString(), "noteId", "invalid")))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectHeader().contentType(APPLICATION_PROBLEM_JSON)
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("getStoredNoteRevisions.noteId", "not a valid UUID"));
+
+		verifyNoInteractions(revisionServiceMock);
+	}
+
+	@Test
+	void getStoredNoteRevisionDifferencesByInvalidNoteId() {
+		final var response = webTestClient.get().uri(builder -> builder.path(STORED_NOTES_PATH + "/difference").queryParam("source", 0).queryParam("target", 1)
+			.build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString(), "noteId", "invalid")))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectHeader().contentType(APPLICATION_PROBLEM_JSON)
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("getStoredNoteDiffByVersions.noteId", "not a valid UUID"));
+
+		verifyNoInteractions(revisionServiceMock);
+	}
+
+	@Test
+	void getStoredNoteRevisionDifferencesNoSourceParameter() {
+		final var response = webTestClient.get().uri(builder -> builder.path(STORED_NOTES_PATH + "/difference").queryParam("target", 1)
+			.build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString(), "noteId", randomUUID().toString())))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectHeader().contentType(APPLICATION_PROBLEM_JSON)
+			.expectBody(Problem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getDetail()).isEqualTo("Required parameter 'source' is not present.");
+
+		verifyNoInteractions(revisionServiceMock);
+	}
+
+	@Test
+	void getStoredNoteRevisionDifferencesNegativeValueInTarget() {
+		final var response = webTestClient.get().uri(builder -> builder.path(STORED_NOTES_PATH + "/difference").queryParam("source", 0).queryParam("target", -1)
+			.build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString(), "noteId", randomUUID().toString())))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectHeader().contentType(APPLICATION_PROBLEM_JSON)
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("getStoredNoteDiffByVersions.target", "must be between 0 and 2147483647"));
 
 		verifyNoInteractions(revisionServiceMock);
 	}

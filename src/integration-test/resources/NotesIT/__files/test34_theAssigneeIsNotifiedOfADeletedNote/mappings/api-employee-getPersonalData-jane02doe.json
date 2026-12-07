@@ -1,0 +1,13 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-employee/2281/portalpersondata/personal/jane02doe"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "*/*"
+		},
+		"status": 200
+	},
+	"name": "api-employee-getPersonalData-jane02doe"
+}

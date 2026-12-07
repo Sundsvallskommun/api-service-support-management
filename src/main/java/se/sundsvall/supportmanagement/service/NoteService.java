@@ -1,5 +1,7 @@
 package se.sundsvall.supportmanagement.service;
 
+import generated.se.sundsvall.eventlog.EventType;
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageImpl;
@@ -11,17 +13,25 @@ import se.sundsvall.supportmanagement.api.model.note.FindNotesRequest;
 import se.sundsvall.supportmanagement.api.model.note.FindNotesResponse;
 import se.sundsvall.supportmanagement.api.model.note.Note;
 import se.sundsvall.supportmanagement.integration.db.NoteRepository;
+import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.model.enums.ProtectedResource;
+import se.sundsvall.supportmanagement.service.model.RevisionResult;
 
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.LR;
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.RW;
+import static generated.se.sundsvall.eventlog.EventType.CREATE;
+import static generated.se.sundsvall.eventlog.EventType.DELETE;
+import static generated.se.sundsvall.eventlog.EventType.UPDATE;
 import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
 import static java.util.function.Predicate.not;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_CREATE_ERRAND_NOTE;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_DELETE_ERRAND_NOTE;
+import static se.sundsvall.supportmanagement.Constants.EVENT_LOG_UPDATE_ERRAND_NOTE;
 import static se.sundsvall.supportmanagement.Constants.SENT_BY_HEADER;
 import static se.sundsvall.supportmanagement.integration.db.NoteRepository.NEWEST_FIRST;
 import static se.sundsvall.supportmanagement.integration.db.specification.NoteSpecification.ofErrand;
@@ -45,22 +55,35 @@ import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getCallerI
  * <p>
  * The errand is left alone: a note is a resource of its own with a version of its own, and a change to a note moves
  * neither the version nor the modified time of the errand.
+ * <p>
+ * Creating a note, changing it and deleting it each write an event in the history of the errand, with the subtype
+ * {@code NOTE} and the notifications of {@link EventService#createErrandNoteEvent}. Creating and changing a note also
+ * write a revision of it, which the event points at, and a patch that changes nothing writes neither. Deleting a note
+ * removes its revisions along with it, and its event, written once the note is gone, points at the latest of them. The
+ * events of a deleted note stay in the history of the errand, while the revisions they point at can no longer be read.
+ * An event log that answers with an error leaves the note as it was written, while a failure to store the
+ * notifications of the event rolls the change of the note back.
  */
 @Service
 public class NoteService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(NoteService.class);
-	private static final String NOTE_NOT_FOUND = "A note with id '%s' could not be found in errand with id '%s'";
+	static final String NOTE_NOT_FOUND = "A note with id '%s' could not be found in errand with id '%s'";
 	private static final String MISSING_CALLER = "A note can only be written by a caller named in the '%s' header";
 
 	private final NoteRepository noteRepository;
 	private final NoteValidator noteValidator;
 	private final AccessControlService accessControlService;
+	private final RevisionService revisionService;
+	private final EventService eventService;
 
-	NoteService(final NoteRepository noteRepository, final NoteValidator noteValidator, final AccessControlService accessControlService) {
+	NoteService(final NoteRepository noteRepository, final NoteValidator noteValidator, final AccessControlService accessControlService, final RevisionService revisionService,
+		final EventService eventService) {
 		this.noteRepository = noteRepository;
 		this.noteValidator = noteValidator;
 		this.accessControlService = accessControlService;
+		this.revisionService = revisionService;
+		this.eventService = eventService;
 	}
 
 	@Transactional
@@ -69,7 +92,10 @@ public class NoteService {
 		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
 		noteValidator.validateCategory(namespace, municipalityId, note.getCategory());
 
-		return noteRepository.save(toNoteEntity(note, errandEntity, namespace, municipalityId).withCreatedBy(caller)).getId();
+		final var entity = noteRepository.saveAndFlush(toNoteEntity(note, errandEntity, namespace, municipalityId).withCreatedBy(caller));
+		createNoteEvent(CREATE, EVENT_LOG_CREATE_ERRAND_NOTE, errandEntity, entity.getId(), revisionService.createNoteRevision(entity));
+
+		return entity.getId();
 	}
 
 	@Transactional(readOnly = true)
@@ -98,12 +124,13 @@ public class NoteService {
 	/**
 	 * Applies the fields the patch carries. A category the patch changes to must be one the namespace has registered,
 	 * while the category the note already holds is accepted as it is, and an empty category removes it. Only a patch that
-	 * changes the note sets its modifier and its modified time, and moves its version.
+	 * changes the note sets its modifier and its modified time, moves its version, and writes a revision and an event. The
+	 * first change of a note without revisions writes revision 0, and an event without a previous revision.
 	 */
 	@Transactional
 	public Note updateNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch, final Note note) {
 		final var caller = requireCaller();
-		accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
+		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
 
 		final var entity = findNoteOrElseThrow(namespace, municipalityId, errandId, noteId);
 		logMissingIfMatch(ifMatch, "PATCH", namespace, municipalityId, errandId, noteId);
@@ -115,24 +142,58 @@ public class NoteService {
 
 		final var before = toNote(entity);
 		updateNoteEntity(entity, note);
-		if (!before.equals(toNote(entity))) {
+		final var changed = !before.equals(toNote(entity));
+		if (changed) {
 			entity.setModifiedBy(caller);
 			entity.markModified();
 		}
 
-		return toNote(noteRepository.saveAndFlush(entity));
+		final var saved = noteRepository.saveAndFlush(entity);
+		if (changed) {
+			ofNullable(revisionService.createNoteRevision(saved))
+				.ifPresent(revisions -> createNoteEvent(UPDATE, EVENT_LOG_UPDATE_ERRAND_NOTE, errandEntity, noteId, revisions));
+		}
+
+		return toNote(saved);
 	}
 
+	/**
+	 * Deletes the note and its revisions, so that nothing of what the note held is kept, and then writes the event of the
+	 * deletion, which points at the latest revision the note had, if any. The events of the note stay in the history of the
+	 * errand, and the revisions they point at can no longer be read.
+	 */
 	@Transactional
 	public void deleteNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch) {
 		requireCaller();
-		accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
+		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
 
 		final var entity = findNoteOrElseThrow(namespace, municipalityId, errandId, noteId);
 		logMissingIfMatch(ifMatch, "DELETE", namespace, municipalityId, errandId, noteId);
 		validateIfMatch(ifMatch, entity.getVersion());
 
+		final var latestRevision = revisionService.getLatestNoteRevision(entity);
+		// The removal of the revisions detaches the errand, and the event is built from its external tags
+		Hibernate.initialize(errandEntity.getExternalTags());
+
 		noteRepository.delete(entity);
+		revisionService.deleteNoteRevisions(namespace, municipalityId, noteId);
+
+		createNoteEvent(DELETE, EVENT_LOG_DELETE_ERRAND_NOTE, errandEntity, noteId, new RevisionResult(null, latestRevision));
+	}
+
+	/**
+	 * Writes the event of a note in the history of its errand, and notifies those it is to notify. An event log that
+	 * answers with an error, or an event that cannot be built, is logged and leaves the note as it was written. A failure
+	 * to store the notifications of the event rolls the change of the note back with it.
+	 *
+	 * @param revisions the revision the event points at and the one before it, either of them null.
+	 */
+	private void createNoteEvent(final EventType eventType, final String message, final ErrandEntity errandEntity, final String noteId, final RevisionResult revisions) {
+		try {
+			eventService.createErrandNoteEvent(eventType, message, errandEntity.getId(), errandEntity, noteId, revisions.latest(), revisions.previous());
+		} catch (final Exception e) {
+			LOG.warn("Failed to log {} note event for errand {} note {}: {}", eventType, sanitizeForLogging(errandEntity.getId()), sanitizeForLogging(noteId), sanitizeForLogging(e.getMessage()));
+		}
 	}
 
 	/**

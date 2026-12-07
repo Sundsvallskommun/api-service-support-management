@@ -24,14 +24,19 @@ import se.sundsvall.dept44.support.Identifier;
 import se.sundsvall.supportmanagement.api.model.note.FindNotesRequest;
 import se.sundsvall.supportmanagement.api.model.note.Note;
 import se.sundsvall.supportmanagement.api.model.note.NoteParticipant;
+import se.sundsvall.supportmanagement.api.model.revision.Revision;
 import se.sundsvall.supportmanagement.integration.db.NoteRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
 import se.sundsvall.supportmanagement.model.enums.ProtectedResource;
+import se.sundsvall.supportmanagement.service.model.RevisionResult;
 
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.LR;
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.RW;
+import static generated.se.sundsvall.eventlog.EventType.CREATE;
+import static generated.se.sundsvall.eventlog.EventType.DELETE;
+import static generated.se.sundsvall.eventlog.EventType.UPDATE;
 import static java.time.OffsetDateTime.now;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,6 +69,8 @@ class NoteServiceTest {
 	private static final String IF_MATCH = "\"3\"";
 	private static final String USER = "jo12doe";
 	private static final String MISSING_CALLER = "A note can only be written by a caller named in the 'X-Sent-By' header";
+	private static final Revision FIRST_REVISION = Revision.create().withId("first-revision").withVersion(0);
+	private static final Revision SECOND_REVISION = Revision.create().withId("second-revision").withVersion(1);
 
 	@Mock
 	private NoteRepository noteRepositoryMock;
@@ -73,6 +80,12 @@ class NoteServiceTest {
 
 	@Mock
 	private AccessControlService accessControlServiceMock;
+
+	@Mock
+	private RevisionService revisionServiceMock;
+
+	@Mock
+	private EventService eventServiceMock;
 
 	@Captor
 	private ArgumentCaptor<NoteEntity> noteEntityCaptor;
@@ -131,7 +144,8 @@ class NoteServiceTest {
 			.withBody("body")
 			.withCategory("PHONE_CALL")
 			.withParticipants(List.of(NoteParticipant.create().withName("Kim")));
-		when(noteRepositoryMock.save(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withId(NOTE_ID));
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withId(NOTE_ID));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(null, FIRST_REVISION));
 
 		// Act
 		final var result = service.createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, note);
@@ -139,10 +153,12 @@ class NoteServiceTest {
 		// Assert
 		assertThat(result).isEqualTo(NOTE_ID);
 
-		final var inOrder = inOrder(accessControlServiceMock, noteValidatorMock, noteRepositoryMock);
+		final var inOrder = inOrder(accessControlServiceMock, noteValidatorMock, noteRepositoryMock, revisionServiceMock, eventServiceMock);
 		inOrder.verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
 		inOrder.verify(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "PHONE_CALL");
-		inOrder.verify(noteRepositoryMock).save(noteEntityCaptor.capture());
+		inOrder.verify(noteRepositoryMock).saveAndFlush(noteEntityCaptor.capture());
+		inOrder.verify(revisionServiceMock).createNoteRevision(same(noteEntityCaptor.getValue()));
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(CREATE, "Ärendenotering har skapats.", ERRAND_ID, errandEntity, NOTE_ID, FIRST_REVISION, null);
 		assertThat(noteEntityCaptor.getValue()).satisfies(saved -> {
 			assertThat(saved.getErrandEntity()).isSameAs(errandEntity);
 			assertThat(saved.getNamespace()).isEqualTo(NAMESPACE);
@@ -190,7 +206,28 @@ class NoteServiceTest {
 
 		// Assert
 		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
-		verifyNoInteractions(noteRepositoryMock);
+		verifyNoInteractions(noteRepositoryMock, revisionServiceMock, eventServiceMock);
+	}
+
+	/**
+	 * An event that cannot be written leaves the note created.
+	 */
+	@Test
+	void createNoteWhenTheEventCannotBeWritten() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withId(NOTE_ID));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(null, FIRST_REVISION));
+		doThrow(new IllegalStateException("eventlog is down")).when(eventServiceMock).createErrandNoteEvent(any(), any(), any(), any(), any(), any(), any());
+
+		// Act
+		final var result = service.createNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, Note.create().withSubject("subject").withBody("body"));
+
+		// Assert
+		assertThat(result).isEqualTo(NOTE_ID);
+		verify(revisionServiceMock).createNoteRevision(any());
 	}
 
 	/**
@@ -302,9 +339,10 @@ class NoteServiceTest {
 
 		// Arrange
 		callerIs(USER);
-		mockErrand();
+		final var errandEntity = mockErrand();
 		final var entity = mockNote();
 		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.<NoteEntity>getArgument(0).withVersion(4L));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(FIRST_REVISION, SECOND_REVISION));
 
 		// Act
 		final var result = service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH, Note.create().withSubject("new subject").withCategory("GENERAL"));
@@ -312,7 +350,10 @@ class NoteServiceTest {
 		// Assert
 		verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
 		verify(noteValidatorMock).validateCategory(NAMESPACE, MUNICIPALITY_ID, "GENERAL");
-		verify(noteRepositoryMock).saveAndFlush(same(entity));
+		final var inOrder = inOrder(noteRepositoryMock, revisionServiceMock, eventServiceMock);
+		inOrder.verify(noteRepositoryMock).saveAndFlush(same(entity));
+		inOrder.verify(revisionServiceMock).createNoteRevision(same(entity));
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(UPDATE, "Ärendenotering har uppdaterats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, FIRST_REVISION);
 		assertThat(entity.getSubject()).isEqualTo("new subject");
 		assertThat(entity.getCategory()).isEqualTo("GENERAL");
 		assertThat(entity.getModifiedBy()).isEqualTo(USER);
@@ -364,7 +405,69 @@ class NoteServiceTest {
 		// Assert
 		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
 		assertThat(entity.getParticipants()).isSameAs(participants);
-		verifyNoInteractions(noteValidatorMock);
+		verifyNoInteractions(noteValidatorMock, revisionServiceMock, eventServiceMock);
+	}
+
+	/**
+	 * The first change of a note without revisions writes revision 0, and its event has no previous revision.
+	 */
+	@Test
+	void updateNoteWithoutRevisions() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(null, FIRST_REVISION));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withBody("new body"));
+
+		// Assert
+		verify(eventServiceMock).createErrandNoteEvent(UPDATE, "Ärendenotering har uppdaterats.", ERRAND_ID, errandEntity, NOTE_ID, FIRST_REVISION, null);
+	}
+
+	/**
+	 * A change that gives no new revision gives no event.
+	 */
+	@Test
+	void updateNoteThatGivesNoNewRevision() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// Act
+		service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withBody("new body"));
+
+		// Assert
+		verify(revisionServiceMock).createNoteRevision(same(entity));
+		verifyNoInteractions(eventServiceMock);
+	}
+
+	/**
+	 * An event that cannot be written leaves the change to the note as it was made.
+	 */
+	@Test
+	void updateNoteWhenTheEventCannotBeWritten() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(FIRST_REVISION, SECOND_REVISION));
+		doThrow(new IllegalStateException("eventlog is down")).when(eventServiceMock).createErrandNoteEvent(any(), any(), any(), any(), any(), any(), any());
+
+		// Act
+		final var result = service.updateNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null, Note.create().withBody("new body"));
+
+		// Assert
+		assertThat(result.getBody()).isEqualTo("new body");
+		verify(noteRepositoryMock).saveAndFlush(same(entity));
 	}
 
 	@Test
@@ -382,7 +485,7 @@ class NoteServiceTest {
 		// Assert
 		assertThat(problem.getStatus()).isEqualTo(PRECONDITION_FAILED);
 		assertThat(entity).usingRecursiveComparison().isEqualTo(storedNote());
-		verifyNoInteractions(noteValidatorMock);
+		verifyNoInteractions(noteValidatorMock, revisionServiceMock, eventServiceMock);
 		verify(noteRepositoryMock, never()).saveAndFlush(any());
 	}
 
@@ -504,15 +607,81 @@ class NoteServiceTest {
 
 		// Arrange
 		callerIs(USER);
-		mockErrand();
+		final var errandEntity = mockErrand();
 		final var entity = mockNote();
+		when(revisionServiceMock.getLatestNoteRevision(any())).thenReturn(SECOND_REVISION);
 
 		// Act
 		service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, IF_MATCH);
 
 		// Assert
 		verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		final var inOrder = inOrder(revisionServiceMock, eventServiceMock, noteRepositoryMock);
+		inOrder.verify(revisionServiceMock).getLatestNoteRevision(same(entity));
+		inOrder.verify(noteRepositoryMock).delete(same(entity));
+		inOrder.verify(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(DELETE, "Ärendenotering har raderats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, null);
+	}
+
+	/**
+	 * A note that cannot be removed gets no event of its deletion.
+	 */
+	@Test
+	void deleteNoteThatCannotBeRemoved() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		mockNote();
+		when(revisionServiceMock.getLatestNoteRevision(any())).thenReturn(SECOND_REVISION);
+		doThrow(new IllegalStateException("the revisions could not be removed")).when(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+
+		// Act
+		final var exception = catchThrowableOfType(IllegalStateException.class, () -> service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null));
+
+		// Assert
+		assertThat(exception).hasMessage("the revisions could not be removed");
+		verifyNoInteractions(eventServiceMock);
+	}
+
+	/**
+	 * A note without revisions is deleted with an event that points at no revision.
+	 */
+	@Test
+	void deleteNoteWithoutRevisions() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		final var entity = mockNote();
+
+		// Act
+		service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null);
+
+		// Assert
+		verify(eventServiceMock).createErrandNoteEvent(DELETE, "Ärendenotering har raderats.", ERRAND_ID, errandEntity, NOTE_ID, null, null);
 		verify(noteRepositoryMock).delete(same(entity));
+		verify(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+	}
+
+	/**
+	 * An event that cannot be written leaves the deletion to go through.
+	 */
+	@Test
+	void deleteNoteWhenTheEventCannotBeWritten() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		doThrow(new IllegalStateException("eventlog is down")).when(eventServiceMock).createErrandNoteEvent(any(), any(), any(), any(), any(), any(), any());
+
+		// Act
+		service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null);
+
+		// Assert
+		verify(noteRepositoryMock).delete(same(entity));
+		verify(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
 	}
 
 	@Test
@@ -544,6 +713,7 @@ class NoteServiceTest {
 		// Assert
 		assertThat(problem.getStatus()).isEqualTo(PRECONDITION_FAILED);
 		verify(noteRepositoryMock, never()).delete(any(NoteEntity.class));
+		verifyNoInteractions(revisionServiceMock, eventServiceMock);
 	}
 
 	@Test

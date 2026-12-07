@@ -1,0 +1,30 @@
+[
+	{
+		"id": "${json-unit.any-string}",
+		"ownerId": "ass01ign",
+		"createdBy": "jane02doe",
+		"type": "DELETE",
+		"subtype": "NOTE",
+		"description": "Ärendenotering har raderats.",
+		"acknowledged": false,
+		"globalAcknowledged": false,
+		"errandId": "a0000000-0000-0000-0000-000000000001",
+		"errandNumber": "AR-24010001",
+		"created": "${json-unit.any-string}",
+		"expires": "${json-unit.any-string}"
+	},
+	{
+		"id": "${json-unit.any-string}",
+		"ownerId": "ass01ign",
+		"createdBy": "jane02doe",
+		"type": "UPDATE",
+		"subtype": "NOTE",
+		"description": "Ärendenotering har uppdaterats.",
+		"acknowledged": false,
+		"globalAcknowledged": false,
+		"errandId": "a0000000-0000-0000-0000-000000000001",
+		"errandNumber": "AR-24010001",
+		"created": "${json-unit.any-string}",
+		"expires": "${json-unit.any-string}"
+	}
+]
