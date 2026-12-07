@@ -2,8 +2,10 @@ package se.sundsvall.supportmanagement.service.mapper;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,6 +27,10 @@ public class RevisionMapper {
 		.addSerializationExclusionStrategy(AttachmentExclusionStrategy.create())
 		.addSerializationExclusionStrategy(VersionExclusionStrategy.create())
 		.create();
+
+	private static final String ATTACHMENTS = "attachments";
+	private static final Comparator<JsonElement> ATTACHMENT_ORDER = Comparator.<JsonElement, String>comparing(attachment -> memberOf(attachment, "fileName"))
+		.thenComparing(attachment -> memberOf(attachment, "id"));
 
 	private RevisionMapper() {}
 
@@ -63,12 +69,28 @@ public class RevisionMapper {
 	}
 
 	/**
-	 * The snapshot of a note: its fields and its participants, but neither the errand it belongs to nor its version.
+	 * The snapshot of a note: its fields, its participants and the attachments it links, but neither the errand it belongs
+	 * to, the content of the attachments nor its version. The attachments are held in the order of their file names, and
+	 * of their ids for the same file name, whatever order the note holds them in.
 	 */
 	public static String toSerializedSnapshot(final NoteEntity entity) {
 		return Optional.ofNullable(entity)
+			.map(GSON::toJsonTree)
+			.map(RevisionMapper::withAttachmentsInOrder)
 			.map(GSON::toJson)
 			.orElse(null);
+	}
+
+	private static JsonElement withAttachmentsInOrder(final JsonElement snapshot) {
+		ofNullable(snapshot.getAsJsonObject().getAsJsonArray(ATTACHMENTS))
+			.ifPresent(attachments -> attachments.asList().sort(ATTACHMENT_ORDER));
+		return snapshot;
+	}
+
+	private static String memberOf(final JsonElement element, final String name) {
+		return ofNullable(element.getAsJsonObject().get(name))
+			.map(JsonElement::getAsString)
+			.orElse("");
 	}
 
 	public static List<Revision> toRevisions(final List<RevisionEntity> entities) {

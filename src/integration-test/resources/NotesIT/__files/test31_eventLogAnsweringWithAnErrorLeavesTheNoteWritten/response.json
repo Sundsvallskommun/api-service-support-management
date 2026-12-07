@@ -5,6 +5,7 @@
 	"body": "Sökanden lovade att skicka in ritningen i veckan.",
 	"category": "PHONE_CALL",
 	"participants": [],
+	"attachments": [],
 	"createdBy": "jane02doe",
 	"created": "${json-unit.any-string}",
 	"version": 0

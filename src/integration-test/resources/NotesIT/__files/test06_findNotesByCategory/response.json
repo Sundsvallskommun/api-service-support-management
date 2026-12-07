@@ -19,6 +19,7 @@
 					"organizationName": "Miljökontoret"
 				}
 			],
+			"attachments": [],
 			"createdBy": "joe01doe",
 			"modifiedBy": "lis04son",
 			"created": "2026-01-02T10:00:00+01:00",
@@ -32,6 +33,7 @@
 			"body": "Sökanden har skickat in kompletteringen.",
 			"category": "MEETING",
 			"participants": [],
+			"attachments": [],
 			"createdBy": "joe01doe",
 			"created": "2026-01-02T10:00:00+01:00",
 			"version": 0

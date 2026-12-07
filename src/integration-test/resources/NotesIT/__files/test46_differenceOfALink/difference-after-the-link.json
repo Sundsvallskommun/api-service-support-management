@@ -1,0 +1,10 @@
+{
+	"operations": [
+		{
+			"op": "replace",
+			"path": "/body",
+			"value": "Sökanden ringde igen och frågade om ritningen. Lovade svar i veckan.",
+			"fromValue": "Sökanden ringde igen och frågade om ritningen."
+		}
+	]
+}

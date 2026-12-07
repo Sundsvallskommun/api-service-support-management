@@ -1,0 +1,26 @@
+{
+	"id": "a7000000-0000-0000-0000-000000000005",
+	"role": "FIRST_LINE_SUPPORT",
+	"subject": "Samtal",
+	"body": "Kunden ringde om sin faktura.",
+	"participants": [],
+	"attachments": [
+		{
+			"id": "${json-unit.any-string}",
+			"fileName": "test.txt",
+			"mimeType": "text/plain",
+			"fileSize": 11,
+			"sequenceNumber": 1,
+			"hash": "1102077e35fa001a1b65eaad6d4421213d95ec953993b73d3736326841971c5b",
+			"channel": "WEB_UI",
+			"created": "${json-unit.any-string}",
+			"modified": "${json-unit.any-string}",
+			"received": "${json-unit.any-string}"
+		}
+	],
+	"createdBy": "fro01lin",
+	"created": "2026-01-01T10:00:00+01:00",
+	"version": 1,
+	"modifiedBy": "notattrw01",
+	"modified": "${json-unit.any-string}"
+}

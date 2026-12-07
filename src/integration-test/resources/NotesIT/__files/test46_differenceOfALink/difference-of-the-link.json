@@ -1,0 +1,9 @@
+{
+	"operations": [
+		{
+			"op": "add",
+			"path": "/attachments/0",
+			"value": "{ \"namespace\" : \"NAMESPACE-ARTEFACT\", \"municipalityId\" : \"2281\", \"fileName\" : \"protokoll.txt\", \"mimeType\" : \"text/plain\", \"fileSize\" : 3, \"purpose\" : { \"id\" : \"f6000000-0000-0000-0000-000000000005\", \"name\" : \"PROTOCOL\"}}"
+		}
+	]
+}

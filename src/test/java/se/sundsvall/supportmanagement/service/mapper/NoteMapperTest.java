@@ -6,8 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import se.sundsvall.supportmanagement.api.model.MetaData;
+import se.sundsvall.supportmanagement.api.model.attachment.ErrandAttachment;
 import se.sundsvall.supportmanagement.api.model.note.Note;
 import se.sundsvall.supportmanagement.api.model.note.NoteParticipant;
+import se.sundsvall.supportmanagement.integration.db.model.AttachmentDataEntity;
+import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
@@ -43,6 +46,16 @@ class NoteMapperTest {
 			.withRole("Inspector");
 	}
 
+	private static AttachmentEntity attachmentEntity() {
+		return AttachmentEntity.create()
+			.withId("attachmentId")
+			.withFileName("yttrande.txt")
+			.withMimeType("text/plain")
+			.withFileSize(3)
+			.withSequenceNumber(1)
+			.withAttachmentData(new AttachmentDataEntity());
+	}
+
 	private static NoteEntity storedNote() {
 		return NoteEntity.create()
 			.withId("noteId")
@@ -50,7 +63,8 @@ class NoteMapperTest {
 			.withSubject("subject")
 			.withBody("body")
 			.withCategory("PHONE_CALL")
-			.withParticipants(new ArrayList<>(List.of(participantEmbeddable("Kim"), participantEmbeddable("Lo"))));
+			.withParticipants(new ArrayList<>(List.of(participantEmbeddable("Kim"), participantEmbeddable("Lo"))))
+			.withAttachments(new ArrayList<>(List.of(attachmentEntity())));
 	}
 
 	/**
@@ -69,6 +83,7 @@ class NoteMapperTest {
 			.withBody("body")
 			.withCategory("PHONE_CALL")
 			.withParticipants(List.of(participant("Kim"), participant("Lo")))
+			.withAttachments(List.of(ErrandAttachment.create().withId("ignoredAttachmentId")))
 			.withCreatedBy("ignoredCreatedBy")
 			.withModifiedBy("ignoredModifiedBy")
 			.withCreated(now())
@@ -87,6 +102,7 @@ class NoteMapperTest {
 		assertThat(result.getBody()).isEqualTo("body");
 		assertThat(result.getCategory()).isEqualTo("PHONE_CALL");
 		assertThat(result.getParticipants()).containsExactly(participantEmbeddable("Kim"), participantEmbeddable("Lo"));
+		assertThat(result.getAttachments()).isEmpty();
 		assertThat(result).extracting(NoteEntity::getId, NoteEntity::getCreatedBy, NoteEntity::getModifiedBy, NoteEntity::getCreated, NoteEntity::getModified, NoteEntity::getVersion)
 			.containsOnlyNulls();
 	}
@@ -232,6 +248,12 @@ class NoteMapperTest {
 		assertThat(result.getBody()).isEqualTo("body");
 		assertThat(result.getCategory()).isEqualTo("PHONE_CALL");
 		assertThat(result.getParticipants()).containsExactly(participant("Kim"), participant("Lo"));
+		assertThat(result.getAttachments()).containsExactly(ErrandAttachment.create()
+			.withId("attachmentId")
+			.withFileName("yttrande.txt")
+			.withMimeType("text/plain")
+			.withFileSize(3)
+			.withSequenceNumber(1));
 		assertThat(result.getCreatedBy()).isEqualTo("joe01doe");
 		assertThat(result.getModifiedBy()).isEqualTo("jane02doe");
 		assertThat(result.getCreated()).isEqualTo(created);

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlMergeMode;
 import se.sundsvall.dept44.test.AbstractAppTest;
 import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import se.sundsvall.supportmanagement.Application;
@@ -21,9 +22,10 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
+import static org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE;
 
 /**
- * The five removal cases the attachment link has to survive, and the linking and purpose of an errand attachment.
+ * The six removal cases the attachment link has to survive, and the linking and purpose of an errand attachment.
  * <p>
  * Every removal case verifies <b>both</b> halves of its requirement - that the right link or row went, and that the
  * right one stayed - through the API: by reading the artefacts and the attachments of the errand, or, where the whole
@@ -34,6 +36,7 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
 	"/db/scripts/truncate.sql",
 	"/db/scripts/testdata-it.sql"
 })
+@SqlMergeMode(MERGE)
 class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 
 	private static final String NAMESPACE = "NAMESPACE-ARTEFACT";
@@ -45,6 +48,7 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	private static final String INVESTIGATION_ID = "f2000000-0000-0000-0000-000000000001";
 	private static final String DECISION_ID = "f4000000-0000-0000-0000-000000000001";
 	private static final String MEASURE_ID = "ee000000-0000-0000-0000-000000000200";
+	private static final String NOTE_ID = "a7000000-0000-0000-0000-000000000001";
 	private static final String ATTACHMENT_ID = "a5000000-0000-0000-0000-000000000001";
 	private static final String SUPPORTING_PURPOSE_ID = "f6000000-0000-0000-0000-000000000001";
 	private static final String RESPONSE_PURPOSE_ID = "f6000000-0000-0000-0000-000000000002";
@@ -62,6 +66,7 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	private static final String INVESTIGATION_PATH = ERRAND_PATH + "/investigations/" + INVESTIGATION_ID;
 	private static final String DECISION_PATH = ERRAND_PATH + "/decisions/" + DECISION_ID;
 	private static final String MEASURE_PATH = ERRAND_PATH + "/measures/" + MEASURE_ID;
+	private static final String NOTE_PATH = ERRAND_PATH + "/errand-notes/" + NOTE_ID;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -142,8 +147,8 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 
 	/**
 	 * Case 5 - the errand is removed while it holds all four artefacts with their sections, terms, parameters and links,
-	 * the attachments, and the notes with their participants. The foreign keys let the removal through only when every
-	 * one of them goes with the errand. The notes of the other errand stay.
+	 * the attachments, and the notes with their participants and links. The foreign keys let the removal through only when
+	 * every one of them goes with the errand. The notes of the other errand stay.
 	 */
 	@Test
 	void test05_deletingErrandRemovesEverything() {
@@ -294,12 +299,34 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 		verifyStubs();
 	}
 
-	/** Reads the four artefacts the attachment of these cases is linked to, comparing each with its file for the state. */
+	/**
+	 * Case 6 - the note is removed with SQL, where Hibernate does not see it. The {@code on delete cascade} of the foreign
+	 * key of the links takes them with it, and none of the attachments they pointed at.
+	 */
+	@Test
+	@Sql(statements = "delete from note where id = '" + NOTE_ID + "';")
+	void test13_deletingNoteOutsideHibernateRemovesLinksButKeepsAttachments() {
+
+		setupCall()
+			.withServicePath(NOTE_PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(NOT_FOUND)
+			.sendRequest();
+
+		read(ATTACHMENTS_PATH, "attachments.json");
+		verifyStubs();
+	}
+
+	/**
+	 * Reads the four artefacts and the note the attachment of these cases is linked to, comparing each with its file for
+	 * the state.
+	 */
 	private void readArtefacts(final String state) {
 		read(STATEMENT_PATH, "statement-" + state + ".json");
 		read(INVESTIGATION_PATH, "investigation-" + state + ".json");
 		read(DECISION_PATH, "decision-" + state + ".json");
 		read(MEASURE_PATH, "measure-" + state + ".json");
+		read(NOTE_PATH, "note-" + state + ".json");
 	}
 
 	private void read(final String path, final String responseFile) {

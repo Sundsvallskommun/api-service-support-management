@@ -18,14 +18,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.mock.web.MockMultipartFile;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
+import se.sundsvall.supportmanagement.api.model.attachment.ErrandAttachment;
 import se.sundsvall.supportmanagement.api.model.note.FindNotesRequest;
 import se.sundsvall.supportmanagement.api.model.note.Note;
 import se.sundsvall.supportmanagement.api.model.note.NoteParticipant;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
 import se.sundsvall.supportmanagement.integration.db.NoteRepository;
+import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteParticipantEmbeddable;
@@ -54,6 +57,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
 import static se.sundsvall.dept44.support.Identifier.Type.AD_ACCOUNT;
@@ -66,6 +70,7 @@ class NoteServiceTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 	private static final String NOTE_ID = "5f79a808-0ef3-4985-99b9-b12f23e202a7";
+	private static final String ATTACHMENT_ID = "a5000000-0000-0000-0000-000000000001";
 	private static final String IF_MATCH = "\"3\"";
 	private static final String USER = "jo12doe";
 	private static final String MISSING_CALLER = "A note can only be written by a caller named in the 'X-Sent-By' header";
@@ -86,6 +91,9 @@ class NoteServiceTest {
 
 	@Mock
 	private EventService eventServiceMock;
+
+	@Mock
+	private ArtefactAttachmentService artefactAttachmentServiceMock;
 
 	@Captor
 	private ArgumentCaptor<NoteEntity> noteEntityCaptor;
@@ -116,6 +124,7 @@ class NoteServiceTest {
 			.withBody("body")
 			.withCategory("MEETING")
 			.withParticipants(new ArrayList<>(List.of(NoteParticipantEmbeddable.create().withName("Kim"))))
+			.withAttachments(new ArrayList<>())
 			.withCreatedBy("creator")
 			.withVersion(3L);
 	}
@@ -741,5 +750,215 @@ class NoteServiceTest {
 		// Assert
 		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
 		verifyNoInteractions(accessControlServiceMock, noteRepositoryMock);
+	}
+
+	/**
+	 * The file is stored and linked through the note's own list of attachments, which a note without attachments is given,
+	 * and the link is written as a change of the note.
+	 */
+	@Test
+	void createNoteAttachment() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		final var entity = mockNote();
+		final var file = new MockMultipartFile("attachment", "yttrande.txt", "text/plain", "content".getBytes());
+		when(artefactAttachmentServiceMock.uploadAndLink(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), same(file), any())).thenAnswer(invocation -> {
+			invocation.<List<AttachmentEntity>>getArgument(4).add(AttachmentEntity.create().withId(ATTACHMENT_ID));
+			return ATTACHMENT_ID;
+		});
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(FIRST_REVISION, SECOND_REVISION));
+
+		// Act
+		final var result = service.createNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, file);
+
+		// Assert
+		assertThat(result).isEqualTo(ATTACHMENT_ID);
+		final var inOrder = inOrder(accessControlServiceMock, artefactAttachmentServiceMock, noteRepositoryMock, revisionServiceMock, eventServiceMock);
+		inOrder.verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		inOrder.verify(artefactAttachmentServiceMock).uploadAndLink(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), same(file), same(entity.getAttachments()));
+		inOrder.verify(noteRepositoryMock).saveAndFlush(same(entity));
+		inOrder.verify(revisionServiceMock).createNoteRevision(same(entity));
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(UPDATE, "Ärendenotering har uppdaterats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, FIRST_REVISION);
+		assertThat(entity.getAttachments()).extracting(AttachmentEntity::getId).containsExactly(ATTACHMENT_ID);
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+	}
+
+	@Test
+	void createNoteAttachmentToANoteThatIsNotFound() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.empty());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.createNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, new MockMultipartFile("attachment", "content".getBytes())));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+		verifyNoInteractions(artefactAttachmentServiceMock, revisionServiceMock, eventServiceMock);
+	}
+
+	@Test
+	void createNoteAttachmentWithoutCaller() {
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class,
+			() -> service.createNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, new MockMultipartFile("attachment", "content".getBytes())));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		verifyNoInteractions(accessControlServiceMock, noteRepositoryMock, artefactAttachmentServiceMock, revisionServiceMock, eventServiceMock);
+	}
+
+	/**
+	 * A note that already links attachments has the new one added to the same list.
+	 */
+	@Test
+	void linkNoteAttachment() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		final var entity = mockNote();
+		final var attachments = new ArrayList<>(List.of(AttachmentEntity.create().withId("linked")));
+		entity.setAttachments(attachments);
+		final var attachment = ErrandAttachment.create().withId(ATTACHMENT_ID);
+		when(artefactAttachmentServiceMock.link(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, ATTACHMENT_ID, attachments)).thenReturn(attachment);
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(FIRST_REVISION, SECOND_REVISION));
+
+		// Act
+		final var result = service.linkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID);
+
+		// Assert
+		assertThat(result).isSameAs(attachment);
+		final var inOrder = inOrder(accessControlServiceMock, artefactAttachmentServiceMock, noteRepositoryMock, revisionServiceMock, eventServiceMock);
+		inOrder.verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		inOrder.verify(artefactAttachmentServiceMock).link(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(ATTACHMENT_ID), same(attachments));
+		inOrder.verify(noteRepositoryMock).saveAndFlush(same(entity));
+		inOrder.verify(revisionServiceMock).createNoteRevision(same(entity));
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(UPDATE, "Ärendenotering har uppdaterats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, FIRST_REVISION);
+		assertThat(entity.getAttachments()).isSameAs(attachments);
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+	}
+
+	/**
+	 * A link that is refused, here as already made, leaves the note as it was, and writes neither a revision nor an event.
+	 */
+	@Test
+	void linkNoteAttachmentThatIsRefused() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		when(artefactAttachmentServiceMock.link(eq(NAMESPACE), eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(ATTACHMENT_ID), any()))
+			.thenThrow(Problem.valueOf(CONFLICT, "already linked"));
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.linkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(CONFLICT);
+		assertThat(entity.getModifiedBy()).isNull();
+		assertThat(entity.getModified()).isNull();
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+		verifyNoInteractions(revisionServiceMock, eventServiceMock);
+	}
+
+	@Test
+	void linkNoteAttachmentToANoteThatIsNotFound() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		when(noteRepositoryMock.findByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID)).thenReturn(Optional.empty());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.linkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+		verifyNoInteractions(artefactAttachmentServiceMock, revisionServiceMock, eventServiceMock);
+	}
+
+	@Test
+	void linkNoteAttachmentWithoutCaller() {
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.linkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		verifyNoInteractions(accessControlServiceMock, noteRepositoryMock, artefactAttachmentServiceMock, revisionServiceMock, eventServiceMock);
+	}
+
+	@Test
+	void unlinkNoteAttachment() {
+
+		// Arrange
+		callerIs(USER);
+		final var errandEntity = mockErrand();
+		final var entity = mockNote();
+		final var attachments = new ArrayList<>(List.of(AttachmentEntity.create().withId(ATTACHMENT_ID)));
+		entity.setAttachments(attachments);
+		when(noteRepositoryMock.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(revisionServiceMock.createNoteRevision(any())).thenReturn(new RevisionResult(FIRST_REVISION, SECOND_REVISION));
+
+		// Act
+		service.unlinkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID);
+
+		// Assert
+		final var inOrder = inOrder(accessControlServiceMock, artefactAttachmentServiceMock, noteRepositoryMock, revisionServiceMock, eventServiceMock);
+		inOrder.verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
+		inOrder.verify(artefactAttachmentServiceMock).unlink(eq(ATTACHMENT_ID), same(attachments));
+		inOrder.verify(noteRepositoryMock).saveAndFlush(same(entity));
+		inOrder.verify(revisionServiceMock).createNoteRevision(same(entity));
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(UPDATE, "Ärendenotering har uppdaterats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, FIRST_REVISION);
+		assertThat(entity.getModifiedBy()).isEqualTo(USER);
+		assertThat(entity.getModified()).isCloseTo(now(), within(1, SECONDS));
+	}
+
+	/**
+	 * An attachment the note does not link leaves the note as it was, and writes neither a revision nor an event.
+	 */
+	@Test
+	void unlinkNoteAttachmentThatIsNotLinked() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		final var entity = mockNote();
+		doThrow(Problem.valueOf(NOT_FOUND, "not linked")).when(artefactAttachmentServiceMock).unlink(eq(ATTACHMENT_ID), any());
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.unlinkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
+		assertThat(entity.getModifiedBy()).isNull();
+		assertThat(entity.getModified()).isNull();
+		verify(noteRepositoryMock, never()).saveAndFlush(any());
+		verifyNoInteractions(revisionServiceMock, eventServiceMock);
+	}
+
+	@Test
+	void unlinkNoteAttachmentWithoutCaller() {
+
+		// Act
+		final var problem = catchThrowableOfType(ThrowableProblem.class, () -> service.unlinkNoteAttachment(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, ATTACHMENT_ID));
+
+		// Assert
+		assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST);
+		verifyNoInteractions(accessControlServiceMock, noteRepositoryMock, artefactAttachmentServiceMock, revisionServiceMock, eventServiceMock);
 	}
 }

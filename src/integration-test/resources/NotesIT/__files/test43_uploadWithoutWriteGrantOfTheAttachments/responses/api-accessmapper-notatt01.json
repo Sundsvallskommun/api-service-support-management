@@ -1,0 +1,28 @@
+[
+	{
+		"accessByType": [
+			{
+				"type": "label",
+				"access": [
+					{
+						"pattern": "FRONTLINE/**",
+						"accessLevel": "R"
+					}
+				]
+			},
+			{
+				"type": "resource",
+				"access": [
+					{
+						"pattern": "errand/note",
+						"accessLevel": "RW"
+					},
+					{
+						"pattern": "errand/attachment",
+						"accessLevel": "R"
+					}
+				]
+			}
+		]
+	}
+]

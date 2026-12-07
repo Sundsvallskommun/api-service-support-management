@@ -1,0 +1,14 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-accessmapper/2506/NAMESPACE-2507/access/ad/notattrw01"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"bodyFileName": "test45_uploadWithWriteGrantsOfTheNotesAndTheAttachments/responses/api-accessmapper-notattrw01.json",
+		"status": 200
+	},
+	"name": "api-accessmapper-notattrw01"
+}
