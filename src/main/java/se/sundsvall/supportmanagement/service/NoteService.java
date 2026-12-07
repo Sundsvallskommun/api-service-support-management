@@ -1,6 +1,7 @@
 package se.sundsvall.supportmanagement.service;
 
 import generated.se.sundsvall.eventlog.EventType;
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageImpl;
@@ -58,8 +59,10 @@ import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getCallerI
  * Creating a note, changing it and deleting it each write an event in the history of the errand, with the subtype
  * {@code NOTE} and the notifications of {@link EventService#createErrandNoteEvent}. Creating and changing a note also
  * write a revision of it, which the event points at, and a patch that changes nothing writes neither. Deleting a note
- * removes its revisions, and its event points at the latest of them. A failure to write an event is logged, and the
- * note is written regardless.
+ * removes its revisions along with it, and its event, written once the note is gone, points at the latest of them. The
+ * events of a deleted note stay in the history of the errand, while the revisions they point at can no longer be read.
+ * An event log that answers with an error leaves the note as it was written, while a failure to store the
+ * notifications of the event rolls the change of the note back.
  */
 @Service
 public class NoteService {
@@ -155,8 +158,9 @@ public class NoteService {
 	}
 
 	/**
-	 * Deletes the note and its revisions. The event of the deletion is written first, while the note is still there, and
-	 * points at the latest revision of the note.
+	 * Deletes the note and its revisions, so that nothing of what the note held is kept, and then writes the event of the
+	 * deletion, which points at the latest revision the note had, if any. The events of the note stay in the history of the
+	 * errand, and the revisions they point at can no longer be read.
 	 */
 	@Transactional
 	public void deleteNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch) {
@@ -167,14 +171,20 @@ public class NoteService {
 		logMissingIfMatch(ifMatch, "DELETE", namespace, municipalityId, errandId, noteId);
 		validateIfMatch(ifMatch, entity.getVersion());
 
-		createNoteEvent(DELETE, EVENT_LOG_DELETE_ERRAND_NOTE, errandEntity, noteId, new RevisionResult(null, revisionService.getLatestNoteRevision(entity)));
+		final var latestRevision = revisionService.getLatestNoteRevision(entity);
+		// The removal of the revisions detaches the errand, and the event is built from its external tags
+		Hibernate.initialize(errandEntity.getExternalTags());
 
 		noteRepository.delete(entity);
 		revisionService.deleteNoteRevisions(namespace, municipalityId, noteId);
+
+		createNoteEvent(DELETE, EVENT_LOG_DELETE_ERRAND_NOTE, errandEntity, noteId, new RevisionResult(null, latestRevision));
 	}
 
 	/**
-	 * Writes the event of a note in the history of its errand. A failure is logged, and leaves the note as it was written.
+	 * Writes the event of a note in the history of its errand, and notifies those it is to notify. An event log that
+	 * answers with an error, or an event that cannot be built, is logged and leaves the note as it was written. A failure
+	 * to store the notifications of the event rolls the change of the note back with it.
 	 *
 	 * @param revisions the revision the event points at and the one before it, either of them null.
 	 */

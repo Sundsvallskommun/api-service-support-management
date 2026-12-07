@@ -618,9 +618,30 @@ class NoteServiceTest {
 		verify(accessControlServiceMock).getErrand(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, true, ProtectedResource.NOTE, RW);
 		final var inOrder = inOrder(revisionServiceMock, eventServiceMock, noteRepositoryMock);
 		inOrder.verify(revisionServiceMock).getLatestNoteRevision(same(entity));
-		inOrder.verify(eventServiceMock).createErrandNoteEvent(DELETE, "Ärendenotering har raderats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, null);
 		inOrder.verify(noteRepositoryMock).delete(same(entity));
 		inOrder.verify(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+		inOrder.verify(eventServiceMock).createErrandNoteEvent(DELETE, "Ärendenotering har raderats.", ERRAND_ID, errandEntity, NOTE_ID, SECOND_REVISION, null);
+	}
+
+	/**
+	 * A note that cannot be removed gets no event of its deletion.
+	 */
+	@Test
+	void deleteNoteThatCannotBeRemoved() {
+
+		// Arrange
+		callerIs(USER);
+		mockErrand();
+		mockNote();
+		when(revisionServiceMock.getLatestNoteRevision(any())).thenReturn(SECOND_REVISION);
+		doThrow(new IllegalStateException("the revisions could not be removed")).when(revisionServiceMock).deleteNoteRevisions(NAMESPACE, MUNICIPALITY_ID, NOTE_ID);
+
+		// Act
+		final var exception = catchThrowableOfType(IllegalStateException.class, () -> service.deleteNote(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, NOTE_ID, null));
+
+		// Assert
+		assertThat(exception).hasMessage("the revisions could not be removed");
+		verifyNoInteractions(eventServiceMock);
 	}
 
 	/**

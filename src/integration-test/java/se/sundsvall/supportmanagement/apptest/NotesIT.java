@@ -791,4 +791,34 @@ class NotesIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequestAndVerifyResponse();
 	}
+
+	/**
+	 * The user the errand is assigned to is notified of the deletion of a note that has revisions.
+	 */
+	@Test
+	@Sql(statements = ASSIGNED)
+	void test34_theAssigneeIsNotifiedOfADeletedNote() {
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(notePath(NOTE_1))
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(ERRAND_PATH + "/notifications")
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
 }
