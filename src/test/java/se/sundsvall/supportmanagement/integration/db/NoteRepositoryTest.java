@@ -83,6 +83,18 @@ class NoteRepositoryTest {
 	}
 
 	@Test
+	@DisplayName("Verification that an attachment is said to be linked through a note of its own errand, namespace and municipality, and through no other")
+	void existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId() {
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, "ATTACHMENT_ID-1")).isTrue();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(NAMESPACE, MUNICIPALITY_ID, "ERRAND_ID-2", "ATTACHMENT_ID-2")).isTrue();
+
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(NAMESPACE, MUNICIPALITY_ID, "ERRAND_ID-2", "ATTACHMENT_ID-3")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, "ATTACHMENT_ID-2")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId("NAMESPACE.3", MUNICIPALITY_ID, ERRAND_ID, "ATTACHMENT_ID-1")).isFalse();
+		assertThat(noteRepository.existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(NAMESPACE, "2305", ERRAND_ID, "ATTACHMENT_ID-1")).isFalse();
+	}
+
+	@Test
 	@DisplayName("Verification that the ids of the notes of an errand are those of its own notes alone")
 	void findIdsByNamespaceAndMunicipalityIdAndErrandEntityId() {
 		assertThat(noteRepository.findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID))

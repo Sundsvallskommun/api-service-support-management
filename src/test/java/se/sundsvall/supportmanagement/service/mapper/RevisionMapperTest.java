@@ -145,22 +145,25 @@ class RevisionMapperTest {
 	}
 
 	@Test
-	@DisplayName("Verification that the snapshot of a note holds the attachments it links, but neither their content, the row holding it nor the errand they belong to")
-	void toSerializedSnapshotOfANoteHoldsItsAttachmentsWithoutTheirContent() {
+	@DisplayName("Verification that the snapshot of a note links each attachment it uses by its id and its file name, and holds nothing else of the attachment or the errand it belongs to")
+	void toSerializedSnapshotOfANoteLinksItsAttachments() {
 		final var attachments = errandsRepository.getReferenceById("ERRAND_ID-1").getAttachments();
 
 		assertThat(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(attachments)))
-			.contains("\"attachments\":[{\"id\":\"ATTACHMENT_ID-1\"", "\"fileName\":\"Test_image.jpg\"", "\"mimeType\":\"image/jpeg\"")
+			.endsWith("""
+				"attachmentLinks":[{"id":"ATTACHMENT_ID-1","fileName":"Test_image.jpg"}]}""")
+			.doesNotContain("\"attachments\"")
+			.doesNotContain("image/jpeg")
 			.doesNotContain("attachmentData")
 			.doesNotContain("errandEntity")
 			.doesNotContain("ERRAND_ID-1");
 	}
 
 	@Test
-	@DisplayName("Verification that the snapshot of a note holds its attachments by file name, and by id for the same file name, whatever order the note holds them in, and leaves the order of the note alone")
-	void toSerializedSnapshotOfANoteHoldsItsAttachmentsInOrder() {
+	@DisplayName("Verification that the snapshot of a note links its attachments in the order of their ids, whatever their file names and the order the note holds them in, and leaves the order of the note alone")
+	void toSerializedSnapshotOfANoteLinksItsAttachmentsInOrder() {
 		final var first = AttachmentEntity.create().withId("ATTACHMENT-1").withFileName("bilaga.pdf");
-		final var second = AttachmentEntity.create().withId("ATTACHMENT-2").withFileName("bilaga.pdf");
+		final var second = AttachmentEntity.create().withId("ATTACHMENT-2").withFileName("Bilaga.pdf");
 		final var third = AttachmentEntity.create().withId("ATTACHMENT-0").withFileName("yttrande.txt");
 		final var linkedLast = new ArrayList<>(List.of(third, second, first));
 
@@ -168,9 +171,17 @@ class RevisionMapperTest {
 
 		assertThat(snapshot)
 			.isEqualTo(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(List.of(first, second, third))))
-			.contains("""
-				"attachments":[{"id":"ATTACHMENT-1","fileName":"bilaga.pdf"},{"id":"ATTACHMENT-2","fileName":"bilaga.pdf"},{"id":"ATTACHMENT-0","fileName":"yttrande.txt"}]""");
+			.endsWith("""
+				"attachmentLinks":[{"id":"ATTACHMENT-0","fileName":"yttrande.txt"},{"id":"ATTACHMENT-1","fileName":"bilaga.pdf"},{"id":"ATTACHMENT-2","fileName":"Bilaga.pdf"}]}""");
 		assertThat(linkedLast).containsExactly(third, second, first);
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note linking no attachment holds no links")
+	void toSerializedSnapshotOfANoteLinkingNoAttachment() {
+		assertThat(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(new ArrayList<>())))
+			.endsWith("""
+				"attachmentLinks":[]}""");
 	}
 
 	@Test

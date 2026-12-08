@@ -10996,7 +10996,8 @@ paths:
       summary: Upload and link note attachment
       description: "Stores the file as an attachment of the errand and links it to\
         \ the note. Requires write access to the attachments of the errand as well.\
-        \ The caller is named in the X-Sent-By header, which is required"
+        \ Linking moves the version of the note, so an ETag read before it no longer\
+        \ matches. The caller is named in the X-Sent-By header, which is required"
       operationId: createNoteAttachment
       parameters:
       - name: namespace
@@ -11104,8 +11105,9 @@ paths:
       tags:
       - Errand notes (SupportManagement)
       summary: Link note attachment
-      description: "Links an attachment already on the errand to the note. The caller\
-        \ is named in the X-Sent-By header, which is required"
+      description: "Links an attachment already on the errand to the note. Linking\
+        \ moves the version of the note, so an ETag read before it no longer matches.\
+        \ The caller is named in the X-Sent-By header, which is required"
       operationId: linkNoteAttachment
       parameters:
       - name: namespace
@@ -11218,8 +11220,9 @@ paths:
       - Errand notes (SupportManagement)
       summary: Unlink note attachment
       description: "Removes the link between the note and the attachment. The attachment\
-        \ itself stays on the errand. The caller is named in the X-Sent-By header,\
-        \ which is required"
+        \ itself stays on the errand. Unlinking moves the version of the note, so\
+        \ an ETag read before it no longer matches. The caller is named in the X-Sent-By\
+        \ header, which is required"
       operationId: unlinkNoteAttachment
       parameters:
       - name: namespace
@@ -21605,8 +21608,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Conflict - the attachment belongs to a decision that can no
-            longer be changed
+          description: "Conflict - the attachment belongs to a decision that can no\
+            \ longer be changed, or a note of the errand links it"
           content:
             application/problem+json:
               schema:

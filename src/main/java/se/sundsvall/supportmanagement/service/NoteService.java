@@ -67,7 +67,12 @@ import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getCallerI
  * notifications of the event rolls the change of the note back.
  * <p>
  * The attachments of a note are attachments of the errand that the note links to. Linking one and unlinking one are
- * changes of the note, written like any other change of it, and the attachment itself stays on the errand.
+ * changes of the note, written like any other change of it, and the attachment itself stays on the errand. An
+ * attachment a note links cannot be removed from the errand until the note unlinks it.
+ * <p>
+ * Linking and unlinking need read/write access to the notes of the errand and no access to its attachments, while
+ * storing a new attachment through the note needs read/write access to the attachments of the errand as well. A note
+ * shows what the errand holds about the attachments it links, without their content, to anyone who may read the note.
  */
 @Service
 public class NoteService {

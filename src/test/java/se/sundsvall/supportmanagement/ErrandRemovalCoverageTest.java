@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.service.ErrandDataDeleter;
 
+import static jakarta.persistence.CascadeType.ALL;
+import static jakarta.persistence.CascadeType.REMOVE;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,9 +59,10 @@ class ErrandRemovalCoverageTest {
 
 		assertThat(uncovered)
 			.as("""
-				These tables point at errand without the database cascading, without being mapped on ErrandEntity and \
-				without being emptied by ErrandDataDeleter. An errand carrying a row in one of them can be removed \
-				neither by a delete nor by a purge. Give the relation a mapping on ErrandEntity, remove the rows in \
+				These tables point at errand without the database cascading, without a mapping on ErrandEntity that \
+				cascades the removal and without being emptied by ErrandDataDeleter. An errand carrying a row in one of \
+				them can be removed neither by a delete nor by a purge. Give the relation a mapping on ErrandEntity that \
+				cascades the removal, remove the rows in \
 				ErrandDataDeleter and name the table in REMOVED_BY_THE_DELETER, or let the constraint cascade.""")
 			.isEmpty();
 	}
@@ -85,13 +88,22 @@ class ErrandRemovalCoverageTest {
 	}
 
 	/**
-	 * The tables JPA takes with the errand, read from the collections the entity holds.
+	 * The tables JPA takes with the errand, read from the collections the entity holds: its element collections, and the
+	 * associations that cascade the removal or remove their orphans. An association without either is left to the
+	 * database.
 	 */
 	private static Set<String> mappedOnTheErrand() {
 		return Stream.of(ErrandEntity.class.getDeclaredFields())
+			.filter(ErrandRemovalCoverageTest::removedWithTheErrand)
 			.map(ErrandRemovalCoverageTest::tableOf)
 			.flatMap(Optional::stream)
 			.collect(toSet());
+	}
+
+	private static boolean removedWithTheErrand(final Field field) {
+		return Optional.ofNullable(field.getAnnotation(OneToMany.class))
+			.map(association -> association.orphanRemoval() || Stream.of(association.cascade()).anyMatch(type -> type == ALL || type == REMOVE))
+			.orElse(field.isAnnotationPresent(ElementCollection.class));
 	}
 
 	private static Optional<String> tableOf(final Field field) {

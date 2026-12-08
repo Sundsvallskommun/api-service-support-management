@@ -23,6 +23,7 @@ import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
 import static org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE;
+import static se.sundsvall.supportmanagement.Constants.SENT_BY_HEADER;
 
 /**
  * The six removal cases the attachment link has to survive, and the linking and purpose of an errand attachment.
@@ -67,6 +68,7 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	private static final String DECISION_PATH = ERRAND_PATH + "/decisions/" + DECISION_ID;
 	private static final String MEASURE_PATH = ERRAND_PATH + "/measures/" + MEASURE_ID;
 	private static final String NOTE_PATH = ERRAND_PATH + "/errand-notes/" + NOTE_ID;
+	private static final String CALLER = "jane02doe; type=adAccount";
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -127,12 +129,20 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 	}
 
 	/**
-	 * Case 4 - the attachment is removed through the attachment list of the errand, which is how the API removes one.
-	 * Orphan removal takes it off the errand and the database takes its links with it: every one of them goes, and every
+	 * Case 4 - the attachment is removed through the attachment list of the errand, which is how the API removes one,
+	 * once the note has unlinked it, since a note holds the attachments it links on the errand. Orphan removal takes it
+	 * off the errand and the database takes the links of the artefacts with it: every one of them goes, and every
 	 * artefact it was linked to stays.
 	 */
 	@Test
 	void test04_deletingAttachmentViaErrandRemovesLinksButKeepsArtefacts() {
+
+		setupCall()
+			.withServicePath(NOTE_PATH + "/attachments/" + ATTACHMENT_ID)
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, CALLER)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
 
 		setupCall()
 			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID)
@@ -314,6 +324,25 @@ class ArtefactAttachmentCascadeIT extends AbstractAppTest {
 			.sendRequest();
 
 		read(ATTACHMENTS_PATH, "attachments.json");
+		verifyStubs();
+	}
+
+	/**
+	 * An attachment a note links is not removed through the attachment list of the errand: the call gives 409, and the
+	 * attachment, the links of the artefacts and the link of the note all stay as they were, the version of the note
+	 * included.
+	 */
+	@Test
+	void test14_deletingAttachmentANoteLinksIsAConflict() {
+
+		setupCall()
+			.withServicePath(ATTACHMENTS_PATH + "/" + ATTACHMENT_ID)
+			.withHttpMethod(DELETE)
+			.withExpectedResponseStatus(CONFLICT)
+			.sendRequest();
+
+		read(ATTACHMENTS_PATH, "attachments.json");
+		readArtefacts("linked");
 		verifyStubs();
 	}
 

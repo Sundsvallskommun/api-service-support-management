@@ -31,6 +31,11 @@ public interface NoteRepository extends JpaRepository<NoteEntity, String>, JpaSp
 	boolean existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndId(String namespace, String municipalityId, String errandId, String id);
 
 	/**
+	 * Tells whether any note of the errand links the attachment.
+	 */
+	boolean existsByNamespaceAndMunicipalityIdAndErrandEntityIdAndAttachmentsId(String namespace, String municipalityId, String errandId, String attachmentId);
+
+	/**
 	 * Find the ids of every note of an errand, without reading the notes.
 	 */
 	List<IdProjection> findIdsByNamespaceAndMunicipalityIdAndErrandEntityId(String namespace, String municipalityId, String errandId);

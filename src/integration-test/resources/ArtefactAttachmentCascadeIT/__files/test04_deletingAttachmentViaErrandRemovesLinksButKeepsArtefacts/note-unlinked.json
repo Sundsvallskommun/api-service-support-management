@@ -19,5 +19,7 @@
 	"attachments": [],
 	"createdBy": "joe01doe",
 	"created": "2026-01-01T10:00:00+01:00",
-	"version": 0
+	"version": 1,
+	"modifiedBy": "jane02doe",
+	"modified": "${json-unit.any-string}"
 }

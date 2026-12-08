@@ -158,7 +158,7 @@ class NotesResource {
 
 	@PostMapping(path = "/{noteId}/attachments", consumes = MULTIPART_FORM_DATA_VALUE, produces = ALL_VALUE)
 	@Operation(summary = "Upload and link note attachment",
-		description = "Stores the file as an attachment of the errand and links it to the note. Requires write access to the attachments of the errand as well. The caller is named in the X-Sent-By header, which is required",
+		description = "Stores the file as an attachment of the errand and links it to the note. Requires write access to the attachments of the errand as well. Linking moves the version of the note, so an ETag read before it no longer matches. The caller is named in the X-Sent-By header, which is required",
 		responses = {
 			@ApiResponse(responseCode = "201", description = "Successful operation", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -178,11 +178,13 @@ class NotesResource {
 	}
 
 	@PostMapping(path = "/{noteId}/attachments/{attachmentId}", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Link note attachment", description = "Links an attachment already on the errand to the note. The caller is named in the X-Sent-By header, which is required", responses = {
-		@ApiResponse(responseCode = "201", description = "Successful operation", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), useReturnTypeSchema = true),
-		@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-		@ApiResponse(responseCode = "409", description = "Conflict - the attachment is already linked", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
-	})
+	@Operation(summary = "Link note attachment",
+		description = "Links an attachment already on the errand to the note. Linking moves the version of the note, so an ETag read before it no longer matches. The caller is named in the X-Sent-By header, which is required",
+		responses = {
+			@ApiResponse(responseCode = "201", description = "Successful operation", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), useReturnTypeSchema = true),
+			@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "409", description = "Conflict - the attachment is already linked", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
+		})
 	ResponseEntity<ErrandAttachment> linkNoteAttachment(
 		@Parameter(name = "namespace", description = "Namespace", example = "MY_NAMESPACE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
 		@Parameter(name = "municipalityId", description = "Municipality id", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
@@ -197,7 +199,7 @@ class NotesResource {
 
 	@DeleteMapping(path = "/{noteId}/attachments/{attachmentId}", produces = ALL_VALUE)
 	@Operation(summary = "Unlink note attachment",
-		description = "Removes the link between the note and the attachment. The attachment itself stays on the errand. The caller is named in the X-Sent-By header, which is required",
+		description = "Removes the link between the note and the attachment. The attachment itself stays on the errand. Unlinking moves the version of the note, so an ETag read before it no longer matches. The caller is named in the X-Sent-By header, which is required",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

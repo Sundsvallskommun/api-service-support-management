@@ -2,19 +2,21 @@ package se.sundsvall.supportmanagement.service.mapper;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
+import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.RevisionEntity;
 
 import static java.util.Collections.emptyList;
+import static java.util.Comparator.comparing;
 import static java.util.Optional.ofNullable;
 
 public class RevisionMapper {
@@ -28,9 +30,7 @@ public class RevisionMapper {
 		.addSerializationExclusionStrategy(VersionExclusionStrategy.create())
 		.create();
 
-	private static final String ATTACHMENTS = "attachments";
-	private static final Comparator<JsonElement> ATTACHMENT_ORDER = Comparator.<JsonElement, String>comparing(attachment -> memberOf(attachment, "fileName"))
-		.thenComparing(attachment -> memberOf(attachment, "id"));
+	private static final String ATTACHMENT_LINKS = "attachmentLinks";
 
 	private RevisionMapper() {}
 
@@ -69,28 +69,39 @@ public class RevisionMapper {
 	}
 
 	/**
-	 * The snapshot of a note: its fields, its participants and the attachments it links, but neither the errand it belongs
-	 * to, the content of the attachments nor its version. The attachments are held in the order of their file names, and
-	 * of their ids for the same file name, whatever order the note holds them in.
+	 * The snapshot of a note: its fields, its participants and a link to each attachment it uses, but neither the errand it
+	 * belongs to nor its version. A link names the attachment by its id and its file name, and the links are held in the
+	 * order of the ids, whatever order the note holds the attachments in. The rest of what an attachment holds belongs to
+	 * the snapshot of the errand.
 	 */
 	public static String toSerializedSnapshot(final NoteEntity entity) {
 		return Optional.ofNullable(entity)
-			.map(GSON::toJsonTree)
-			.map(RevisionMapper::withAttachmentsInOrder)
+			.map(note -> withAttachmentLinks(GSON.toJsonTree(note).getAsJsonObject(), note.getAttachments()))
 			.map(GSON::toJson)
 			.orElse(null);
 	}
 
-	private static JsonElement withAttachmentsInOrder(final JsonElement snapshot) {
-		ofNullable(snapshot.getAsJsonObject().getAsJsonArray(ATTACHMENTS))
-			.ifPresent(attachments -> attachments.asList().sort(ATTACHMENT_ORDER));
+	private static JsonObject withAttachmentLinks(final JsonObject snapshot, final List<AttachmentEntity> attachments) {
+		ofNullable(attachments)
+			.map(RevisionMapper::toAttachmentLinks)
+			.ifPresent(links -> snapshot.add(ATTACHMENT_LINKS, links));
 		return snapshot;
 	}
 
-	private static String memberOf(final JsonElement element, final String name) {
-		return ofNullable(element.getAsJsonObject().get(name))
-			.map(JsonElement::getAsString)
-			.orElse("");
+	private static JsonArray toAttachmentLinks(final List<AttachmentEntity> attachments) {
+		final var links = new JsonArray();
+		attachments.stream()
+			.sorted(comparing(AttachmentEntity::getId))
+			.map(RevisionMapper::toAttachmentLink)
+			.forEach(links::add);
+		return links;
+	}
+
+	private static JsonObject toAttachmentLink(final AttachmentEntity attachment) {
+		final var link = new JsonObject();
+		link.addProperty("id", attachment.getId());
+		link.addProperty("fileName", attachment.getFileName());
+		return link;
 	}
 
 	public static List<Revision> toRevisions(final List<RevisionEntity> entities) {

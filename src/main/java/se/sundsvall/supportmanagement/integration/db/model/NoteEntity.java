@@ -102,7 +102,8 @@ public class NoteEntity {
 	 * <p>
 	 * The attachments stay owned by the errand: nothing cascades towards the attachment, and a row of the join table is
 	 * removed by the database when either side goes. The note owns the join table, so linking or unlinking an attachment
-	 * is a change of the note.
+	 * is a change of the note, and an attachment a note links cannot be removed from the errand until the note unlinks it.
+	 * Read in the order of the file names, and of the ids for the same file name.
 	 */
 	@ManyToMany
 	@JoinTable(name = "note_attachment",
@@ -117,7 +118,7 @@ public class NoteEntity {
 			@Index(name = "idx_note_attachment_note_id", columnList = "note_id"),
 			@Index(name = "idx_note_attachment_attachment_id", columnList = "attachment_id")
 		})
-	@OrderBy("fileName")
+	@OrderBy("fileName, id")
 	private List<AttachmentEntity> attachments;
 
 	/** The identity of the caller that wrote the note: an AD account, or the name of a service. */

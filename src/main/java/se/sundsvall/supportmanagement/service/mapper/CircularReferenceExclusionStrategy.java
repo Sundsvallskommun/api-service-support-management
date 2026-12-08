@@ -40,7 +40,8 @@ public class CircularReferenceExclusionStrategy implements ExclusionStrategy {
 		Map.entry(StakeholderParameterEntity.class, Set.of("stakeholderEntity")),
 		Map.entry(ParameterEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(MetadataLabelEntity.class, Set.of("parent")),
-		Map.entry(NoteEntity.class, Set.of(ERRAND_ENTITY)),
+		// The attachments a note links are held in its snapshot by reference only, which RevisionMapper writes
+		Map.entry(NoteEntity.class, Set.of(ERRAND_ENTITY, "attachments")),
 		Map.entry(NotificationEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(ErrandPhaseEntity.class, Set.of(ERRAND_ENTITY)),
 		Map.entry(PhaseTransitionEntity.class, Set.of(PHASE_ENTITY)),

@@ -70,6 +70,7 @@ public class ErrandAttachmentService {
 	private final Semaphore semaphore;
 	private final AttachmentPurposeRepository attachmentPurposeRepository;
 	private final DecisionValidator decisionValidator;
+	private final NoteValidator noteValidator;
 	private final AttachmentSequenceNumberGenerator attachmentSequenceNumberGenerator;
 
 	public ErrandAttachmentService(
@@ -77,7 +78,7 @@ public class ErrandAttachmentService {
 		final AccessControlService accessControlService,
 		final RevisionService revisionService, final EventService eventService,
 		final AttachmentRepository attachmentRepository, final EntityManager entityManager, final Semaphore semaphore,
-		final AttachmentPurposeRepository attachmentPurposeRepository, final DecisionValidator decisionValidator,
+		final AttachmentPurposeRepository attachmentPurposeRepository, final DecisionValidator decisionValidator, final NoteValidator noteValidator,
 		final AttachmentSequenceNumberGenerator attachmentSequenceNumberGenerator) {
 		this.errandsRepository = errandsRepository;
 		this.accessControlService = accessControlService;
@@ -88,6 +89,7 @@ public class ErrandAttachmentService {
 		this.semaphore = semaphore;
 		this.attachmentPurposeRepository = attachmentPurposeRepository;
 		this.decisionValidator = decisionValidator;
+		this.noteValidator = noteValidator;
 		this.attachmentSequenceNumberGenerator = attachmentSequenceNumberGenerator;
 	}
 
@@ -207,11 +209,16 @@ public class ErrandAttachmentService {
 		recordChange(errandEntity);
 	}
 
+	/**
+	 * Removes the attachment from the errand. An attachment that a decision which can no longer be changed rests on, or
+	 * that a note of the errand links, is answered with 409 and stays on the errand.
+	 */
 	@Transactional
 	public void deleteErrandAttachment(final String namespace, final String municipalityId, final String errandId, final String attachmentId) {
 		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.ATTACHMENT, RW);
 		final var attachmentEntity = findAttachmentOrElseThrow(errandEntity, errandId, attachmentId);
 		decisionValidator.validateAttachmentRemovable(namespace, municipalityId, errandId, attachmentEntity.getId());
+		noteValidator.validateAttachmentRemovable(namespace, municipalityId, errandId, attachmentEntity.getId());
 
 		final ErrandEntity entity;
 		try {

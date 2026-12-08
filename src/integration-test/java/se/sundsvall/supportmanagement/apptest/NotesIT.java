@@ -79,6 +79,10 @@ class NotesIT extends AbstractAppTest {
 	private static final String UNLINKED_ATTACHMENT = "a5000000-0000-0000-0000-000000000002";
 	/** An attachment of the other errand of the namespace, added by {@link #ATTACHMENT_ON_OTHER_ERRAND}. */
 	private static final String ATTACHMENT_OF_OTHER_ERRAND = "a5000000-0000-0000-0000-000000000003";
+	/** Linked to the note of the resource controlled errand by {@link #ATTACHMENTS_ON_RESOURCE_CONTROLLED_ERRAND}. */
+	private static final String RESOURCE_CONTROLLED_LINKED_ATTACHMENT = "a5000000-0000-0000-0000-000000000004";
+	/** An attachment of the resource controlled errand that nothing is linked to. */
+	private static final String RESOURCE_CONTROLLED_UNLINKED_ATTACHMENT = "a5000000-0000-0000-0000-000000000005";
 
 	private static final String REQUEST_FILE = "request.json";
 	private static final String RESPONSE_FILE = "response.json";
@@ -100,6 +104,15 @@ class NotesIT extends AbstractAppTest {
 		INSERT INTO attachment_data(file) VALUES ('68656a');
 		INSERT INTO attachment(id, attachment_data_id, file_name, mime_type, errand_id, namespace, municipality_id, file_size, sequence_number)
 		VALUES ('a5000000-0000-0000-0000-000000000003', LAST_INSERT_ID(), 'annat.txt', 'text/plain', 'a0000000-0000-0000-0000-000000000002', 'NAMESPACE-ARTEFACT', '2281', 3, 1);
+		""";
+	private static final String ATTACHMENTS_ON_RESOURCE_CONTROLLED_ERRAND = """
+		INSERT INTO attachment_data(file) VALUES ('68656a');
+		INSERT INTO attachment(id, attachment_data_id, file_name, mime_type, errand_id, namespace, municipality_id, file_size, sequence_number)
+		VALUES ('a5000000-0000-0000-0000-000000000004', LAST_INSERT_ID(), 'kvitto.txt', 'text/plain', '9b2a7c14-3d5e-4f60-8a91-2c3d4e5f6a7b', 'NAMESPACE-2507', '2506', 3, 1);
+		INSERT INTO attachment_data(file) VALUES ('68656a');
+		INSERT INTO attachment(id, attachment_data_id, file_name, mime_type, errand_id, namespace, municipality_id, file_size, sequence_number)
+		VALUES ('a5000000-0000-0000-0000-000000000005', LAST_INSERT_ID(), 'faktura.txt', 'text/plain', '9b2a7c14-3d5e-4f60-8a91-2c3d4e5f6a7b', 'NAMESPACE-2507', '2506', 3, 2);
+		INSERT INTO note_attachment(note_id, attachment_id) VALUES ('a7000000-0000-0000-0000-000000000005', 'a5000000-0000-0000-0000-000000000004');
 		""";
 	private static final String SOFT_DELETED = "update errand set deleted = '2026-01-05 10:00:00.000', deleted_by = 'joe01doe' where id = '" + ERRAND_ID + "';";
 	private static final String CASE_ID = "INSERT INTO external_tag(errand_id, `key`, `value`) VALUES ('" + ERRAND_ID + "', 'CaseId', 'PRH-2026-000123');";
@@ -1125,8 +1138,8 @@ class NotesIT extends AbstractAppTest {
 	}
 
 	/**
-	 * The difference between the revisions before and after a link holds the attachment linked, without its content, and
-	 * the next change of the note differs from the link by that change alone.
+	 * The difference between the revisions before and after a link names the attachment linked by its id and its file
+	 * name, and nothing else of it, and the next change of the note differs from the link by that change alone.
 	 */
 	@Test
 	void test46_differenceOfALink() {
@@ -1168,6 +1181,82 @@ class NotesIT extends AbstractAppTest {
 			.withJsonAssertOptions(null)
 			.withExpectedResponse("difference-after-the-link.json")
 			.sendRequestAndVerifyResponse();
+	}
+
+	/**
+	 * Linking and unlinking are changes of the note, so a caller who may only read the notes is refused both, and the note
+	 * is left as it was.
+	 */
+	@Test
+	@Sql(statements = ATTACHMENTS_ON_RESOURCE_CONTROLLED_ERRAND)
+	void test47_linkAndUnlinkWithNoteGrantAtRead() {
+		final var caller = "notr01ead; type=adAccount";
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/attachments/" + RESOURCE_CONTROLLED_UNLINKED_ATTACHMENT)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(FORBIDDEN)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/attachments/" + RESOURCE_CONTROLLED_LINKED_ATTACHMENT)
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(FORBIDDEN)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE)
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("0"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(NOTE_RESPONSE_FILE)
+			.sendRequest();
+
+		wiremock.verify(0, postRequestedFor(urlPathMatching("/api-eventlog/.*")));
+		verifyStubs();
+	}
+
+	/**
+	 * Linking and unlinking need the grant of the notes alone: a caller who may write the notes and has no grant of the
+	 * attachments links one, gets back what the errand holds about it, and unlinks another.
+	 */
+	@Test
+	@Sql(statements = ATTACHMENTS_ON_RESOURCE_CONTROLLED_ERRAND)
+	void test48_linkAndUnlinkWithNoteGrantAtReadWriteWithoutAttachmentGrant() {
+		final var caller = "notrw01; type=adAccount";
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/attachments/" + RESOURCE_CONTROLLED_UNLINKED_ATTACHMENT)
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(CREATED)
+			.withExpectedResponseHeader(LOCATION, List.of(RESOURCE_CONTROLLED_ERRAND_PATH + "/attachments/" + RESOURCE_CONTROLLED_UNLINKED_ATTACHMENT))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE + "/attachments/" + RESOURCE_CONTROLLED_LINKED_ATTACHMENT)
+			.withHttpMethod(DELETE)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(RESOURCE_CONTROLLED_PATH + "/" + RESOURCE_CONTROLLED_NOTE)
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY_HEADER, caller)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponseHeader(ETAG, List.of("2"))
+			.withJsonAssertOptions(null)
+			.withExpectedResponse(NOTE_RESPONSE_FILE)
+			.sendRequest();
+
+		verifyStubs();
 	}
 
 	/**
