@@ -65,6 +65,7 @@ class ErrandIndexBindingsTest {
 		assertThat(ErrandIndexBindings.searchFields(ProtectedResource.JSON_PARAMETER)).containsExactly("jsonParameters.", "jsonParametersText");
 
 		assertThat(Arrays.stream(ProtectedResource.values()).filter(resource -> !ErrandIndexBindings.searchFields(resource).isEmpty()))
+			.isNotEmpty()
 			.allSatisfy(resource -> assertThat(resource.isErrandScoped()).isTrue())
 			.doesNotContain(ProtectedResource.ERRAND, ProtectedResource.NOTE_REVISION, ProtectedResource.CONVERSATION);
 	}
