@@ -15,14 +15,15 @@ import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toCollection;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
+import static se.sundsvall.supportmanagement.service.mapper.ErrandAttachmentMapper.toErrandAttachments;
 
 public final class NoteMapper {
 
 	private NoteMapper() {}
 
 	/**
-	 * Builds a note of the errand from the request. The fields the caller may not set, such as the id and the version, are
-	 * not read from it.
+	 * Builds a note of the errand from the request, without attachments. The fields the caller may not set, such as the
+	 * id, the attachments and the version, are not read from it.
 	 */
 	public static NoteEntity toNoteEntity(final Note note, final ErrandEntity errandEntity, final String namespace, final String municipalityId) {
 		return NoteEntity.create()
@@ -33,7 +34,8 @@ public final class NoteMapper {
 			.withSubject(note.getSubject())
 			.withBody(note.getBody())
 			.withCategory(note.getCategory())
-			.withParticipants(toNoteParticipantEmbeddables(note.getParticipants()));
+			.withParticipants(toNoteParticipantEmbeddables(note.getParticipants()))
+			.withAttachments(new ArrayList<>());
 	}
 
 	/**
@@ -61,6 +63,7 @@ public final class NoteMapper {
 			.withBody(entity.getBody())
 			.withCategory(entity.getCategory())
 			.withParticipants(toNoteParticipants(entity.getParticipants()))
+			.withAttachments(toErrandAttachments(entity.getAttachments()))
 			.withCreatedBy(entity.getCreatedBy())
 			.withModifiedBy(entity.getModifiedBy())
 			.withCreated(entity.getCreated())

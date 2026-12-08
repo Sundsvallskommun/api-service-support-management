@@ -6,6 +6,7 @@ import java.util.Random;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import se.sundsvall.supportmanagement.api.model.attachment.ErrandAttachment;
 
 import static com.google.code.beanmatchers.BeanMatchers.hasValidBeanConstructor;
 import static com.google.code.beanmatchers.BeanMatchers.hasValidBeanEquals;
@@ -44,6 +45,7 @@ class NoteTest {
 		final var body = "body";
 		final var category = "PHONE_CALL";
 		final var participants = List.of(NoteParticipant.create().withName("name"));
+		final var attachments = List.of(ErrandAttachment.create().withId("attachmentId").withFileName("yttrande.txt"));
 		final var createdBy = "createdBy";
 		final var modifiedBy = "modifiedBy";
 		final var created = now();
@@ -58,6 +60,7 @@ class NoteTest {
 			.withBody(body)
 			.withCategory(category)
 			.withParticipants(participants)
+			.withAttachments(attachments)
 			.withCreatedBy(createdBy)
 			.withModifiedBy(modifiedBy)
 			.withCreated(created)
@@ -72,6 +75,7 @@ class NoteTest {
 		assertThat(result.getBody()).isEqualTo(body);
 		assertThat(result.getCategory()).isEqualTo(category);
 		assertThat(result.getParticipants()).isEqualTo(participants);
+		assertThat(result.getAttachments()).isEqualTo(attachments);
 		assertThat(result.getCreatedBy()).isEqualTo(createdBy);
 		assertThat(result.getModifiedBy()).isEqualTo(modifiedBy);
 		assertThat(result.getCreated()).isEqualTo(created);

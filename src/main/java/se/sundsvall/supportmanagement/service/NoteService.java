@@ -8,7 +8,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.supportmanagement.api.model.attachment.ErrandAttachment;
 import se.sundsvall.supportmanagement.api.model.note.FindNotesRequest;
 import se.sundsvall.supportmanagement.api.model.note.FindNotesResponse;
 import se.sundsvall.supportmanagement.api.model.note.Note;
@@ -63,6 +65,14 @@ import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getCallerI
  * events of a deleted note stay in the history of the errand, while the revisions they point at can no longer be read.
  * An event log that answers with an error leaves the note as it was written, while a failure to store the
  * notifications of the event rolls the change of the note back.
+ * <p>
+ * The attachments of a note are attachments of the errand that the note links to. Linking one and unlinking one are
+ * changes of the note, written like any other change of it, and the attachment itself stays on the errand. An
+ * attachment a note links cannot be removed from the errand until the note unlinks it.
+ * <p>
+ * Linking and unlinking need read/write access to the notes of the errand and no access to its attachments, while
+ * storing a new attachment through the note needs read/write access to the attachments of the errand as well. A note
+ * shows what the errand holds about the attachments it links, without their content, to anyone who may read the note.
  */
 @Service
 public class NoteService {
@@ -76,14 +86,16 @@ public class NoteService {
 	private final AccessControlService accessControlService;
 	private final RevisionService revisionService;
 	private final EventService eventService;
+	private final ArtefactAttachmentService artefactAttachmentService;
 
 	NoteService(final NoteRepository noteRepository, final NoteValidator noteValidator, final AccessControlService accessControlService, final RevisionService revisionService,
-		final EventService eventService) {
+		final EventService eventService, final ArtefactAttachmentService artefactAttachmentService) {
 		this.noteRepository = noteRepository;
 		this.noteValidator = noteValidator;
 		this.accessControlService = accessControlService;
 		this.revisionService = revisionService;
 		this.eventService = eventService;
+		this.artefactAttachmentService = artefactAttachmentService;
 	}
 
 	@Transactional
@@ -129,10 +141,8 @@ public class NoteService {
 	 */
 	@Transactional
 	public Note updateNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch, final Note note) {
-		final var caller = requireCaller();
-		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
-
-		final var entity = findNoteOrElseThrow(namespace, municipalityId, errandId, noteId);
+		final var change = lockForChange(namespace, municipalityId, errandId, noteId);
+		final var entity = change.note();
 		logMissingIfMatch(ifMatch, "PATCH", namespace, municipalityId, errandId, noteId);
 		validateIfMatch(ifMatch, entity.getVersion());
 		ofNullable(note.getCategory())
@@ -142,17 +152,7 @@ public class NoteService {
 
 		final var before = toNote(entity);
 		updateNoteEntity(entity, note);
-		final var changed = !before.equals(toNote(entity));
-		if (changed) {
-			entity.setModifiedBy(caller);
-			entity.markModified();
-		}
-
-		final var saved = noteRepository.saveAndFlush(entity);
-		if (changed) {
-			ofNullable(revisionService.createNoteRevision(saved))
-				.ifPresent(revisions -> createNoteEvent(UPDATE, EVENT_LOG_UPDATE_ERRAND_NOTE, errandEntity, noteId, revisions));
-		}
+		final var saved = before.equals(toNote(entity)) ? noteRepository.saveAndFlush(entity) : saveChange(change);
 
 		return toNote(saved);
 	}
@@ -164,10 +164,9 @@ public class NoteService {
 	 */
 	@Transactional
 	public void deleteNote(final String namespace, final String municipalityId, final String errandId, final String noteId, final String ifMatch) {
-		requireCaller();
-		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
-
-		final var entity = findNoteOrElseThrow(namespace, municipalityId, errandId, noteId);
+		final var change = lockForChange(namespace, municipalityId, errandId, noteId);
+		final var errandEntity = change.errandEntity();
+		final var entity = change.note();
 		logMissingIfMatch(ifMatch, "DELETE", namespace, municipalityId, errandId, noteId);
 		validateIfMatch(ifMatch, entity.getVersion());
 
@@ -179,6 +178,77 @@ public class NoteService {
 		revisionService.deleteNoteRevisions(namespace, municipalityId, noteId);
 
 		createNoteEvent(DELETE, EVENT_LOG_DELETE_ERRAND_NOTE, errandEntity, noteId, new RevisionResult(null, latestRevision));
+	}
+
+	/**
+	 * Stores the file as an attachment of the errand and links it to the note. Storing it needs read/write access to the
+	 * attachments of the errand besides that to its notes, and writes the revision and the event of the errand that any
+	 * new attachment of the errand writes. Linking it is a change of the note.
+	 *
+	 * @return the id of the attachment.
+	 */
+	@Transactional
+	public String createNoteAttachment(final String namespace, final String municipalityId, final String errandId, final String noteId, final MultipartFile file) {
+		final var change = lockForChange(namespace, municipalityId, errandId, noteId);
+
+		final var attachmentId = artefactAttachmentService.uploadAndLink(namespace, municipalityId, errandId, file, change.note().getAttachments());
+		saveChange(change);
+
+		return attachmentId;
+	}
+
+	/**
+	 * Links an attachment of the errand to the note, as a change of the note. An attachment the errand does not have is
+	 * answered with 404, and one the note already links with 409.
+	 */
+	@Transactional
+	public ErrandAttachment linkNoteAttachment(final String namespace, final String municipalityId, final String errandId, final String noteId, final String attachmentId) {
+		final var change = lockForChange(namespace, municipalityId, errandId, noteId);
+
+		final var attachment = artefactAttachmentService.link(namespace, municipalityId, errandId, attachmentId, change.note().getAttachments());
+		saveChange(change);
+
+		return attachment;
+	}
+
+	/**
+	 * Removes the link between the note and the attachment, as a change of the note, and leaves the attachment on the
+	 * errand. An attachment the note does not link is answered with 404.
+	 */
+	@Transactional
+	public void unlinkNoteAttachment(final String namespace, final String municipalityId, final String errandId, final String noteId, final String attachmentId) {
+		final var change = lockForChange(namespace, municipalityId, errandId, noteId);
+
+		artefactAttachmentService.unlink(attachmentId, change.note().getAttachments());
+		saveChange(change);
+	}
+
+	/**
+	 * Starts a change of a note: names the caller, locks the errand for the change and finds the note. A request naming no
+	 * caller is answered with 400 before anything is read, a caller without read/write access to the notes of the errand
+	 * with 403, and an errand or a note that cannot be found with 404.
+	 */
+	private NoteChange lockForChange(final String namespace, final String municipalityId, final String errandId, final String noteId) {
+		final var caller = requireCaller();
+		final var errandEntity = accessControlService.getErrand(namespace, municipalityId, errandId, true, ProtectedResource.NOTE, RW);
+		return new NoteChange(caller, errandEntity, findNoteOrElseThrow(namespace, municipalityId, errandId, noteId));
+	}
+
+	/**
+	 * Saves the change of the note. The caller becomes its modifier and its modified time is set, which moves its version.
+	 * A revision of the note is then written, with an event pointing at it, unless the note is as its latest revision
+	 * holds it.
+	 */
+	private NoteEntity saveChange(final NoteChange change) {
+		final var entity = change.note();
+		entity.setModifiedBy(change.caller());
+		entity.markModified();
+
+		final var saved = noteRepository.saveAndFlush(entity);
+		ofNullable(revisionService.createNoteRevision(saved))
+			.ifPresent(revisions -> createNoteEvent(UPDATE, EVENT_LOG_UPDATE_ERRAND_NOTE, change.errandEntity(), saved.getId(), revisions));
+
+		return saved;
 	}
 
 	/**
@@ -218,4 +288,9 @@ public class NoteService {
 				sanitizeForLogging(namespace), sanitizeForLogging(municipalityId));
 		}
 	}
+
+	/**
+	 * A change of a note under way: the caller making it, the errand of the note, locked for the change, and the note.
+	 */
+	private record NoteChange(String caller, ErrandEntity errandEntity, NoteEntity note) {}
 }

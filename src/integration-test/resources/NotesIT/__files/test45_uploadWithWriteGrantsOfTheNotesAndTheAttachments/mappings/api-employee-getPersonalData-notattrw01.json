@@ -1,0 +1,13 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-employee/2506/portalpersondata/personal/notattrw01"
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "*/*"
+		},
+		"status": 200
+	},
+	"name": "api-employee-getPersonalData-notattrw01"
+}

@@ -22,6 +22,7 @@ import static org.hamcrest.Matchers.allOf;
 class NoteEntityTest {
 
 	private static final String ERRAND_ENTITY = "errandEntity";
+	private static final String ATTACHMENTS = "attachments";
 
 	@BeforeAll
 	static void setup() {
@@ -33,9 +34,9 @@ class NoteEntityTest {
 		MatcherAssert.assertThat(NoteEntity.class, allOf(
 			hasValidBeanConstructor(),
 			hasValidGettersAndSetters(),
-			hasValidBeanHashCodeExcluding(ERRAND_ENTITY),
-			hasValidBeanEqualsExcluding(ERRAND_ENTITY),
-			hasValidBeanToStringExcluding(ERRAND_ENTITY)));
+			hasValidBeanHashCodeExcluding(ERRAND_ENTITY, ATTACHMENTS),
+			hasValidBeanEqualsExcluding(ERRAND_ENTITY, ATTACHMENTS),
+			hasValidBeanToStringExcluding(ERRAND_ENTITY, ATTACHMENTS)));
 	}
 
 	@Test
@@ -51,6 +52,7 @@ class NoteEntityTest {
 		final var body = "body";
 		final var category = "PHONE_CALL";
 		final var participants = List.of(NoteParticipantEmbeddable.create().withName("name"));
+		final var attachments = List.of(AttachmentEntity.create().withId("attachmentId"));
 		final var createdBy = "createdBy";
 		final var modifiedBy = "modifiedBy";
 		final var created = now();
@@ -68,6 +70,7 @@ class NoteEntityTest {
 			.withBody(body)
 			.withCategory(category)
 			.withParticipants(participants)
+			.withAttachments(attachments)
 			.withCreatedBy(createdBy)
 			.withModifiedBy(modifiedBy)
 			.withCreated(created)
@@ -85,6 +88,7 @@ class NoteEntityTest {
 		assertThat(result.getBody()).isEqualTo(body);
 		assertThat(result.getCategory()).isEqualTo(category);
 		assertThat(result.getParticipants()).isEqualTo(participants);
+		assertThat(result.getAttachments()).isEqualTo(attachments);
 		assertThat(result.getCreatedBy()).isEqualTo(createdBy);
 		assertThat(result.getModifiedBy()).isEqualTo(modifiedBy);
 		assertThat(result.getCreated()).isEqualTo(created);
@@ -116,6 +120,14 @@ class NoteEntityTest {
 	void toStringNamesTheErrandByItsId() {
 		assertThat(NoteEntity.create().withErrandEntity(ErrandEntity.create().withId("errandId")))
 			.hasToString(NoteEntity.create().toString().replace("errandEntity=null", "errandEntity=errandId"));
+	}
+
+	@Test
+	void equalityLeavesTheAttachmentsOut() {
+		final var withAttachments = NoteEntity.create().withId("id").withAttachments(List.of(AttachmentEntity.create().withId("attachmentId")));
+		final var withoutAttachments = NoteEntity.create().withId("id");
+
+		assertThat(withAttachments).isEqualTo(withoutAttachments).hasSameHashCodeAs(withoutAttachments);
 	}
 
 	@Test

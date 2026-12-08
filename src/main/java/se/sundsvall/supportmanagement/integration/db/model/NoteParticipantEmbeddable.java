@@ -3,6 +3,11 @@ package se.sundsvall.supportmanagement.integration.db.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.util.Objects;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.KeywordField;
+
+import static se.sundsvall.supportmanagement.integration.db.search.SearchAnalysisConfigurer.LOWERCASE;
+import static se.sundsvall.supportmanagement.integration.db.search.SearchAnalysisConfigurer.TEXT;
 
 /**
  * Someone who took part in what a note records, such as a meeting or a phone call. Held by the note, in the order the
@@ -12,20 +17,25 @@ import java.util.Objects;
 public class NoteParticipantEmbeddable {
 
 	@Column(name = "name", nullable = false)
+	@FullTextField(analyzer = TEXT)
 	private String name;
 
 	@Column(name = "organization_name")
+	@FullTextField(analyzer = TEXT)
 	private String organizationName;
 
 	/** The type of {@code externalId}, such as a type from the external-id-type metadata of the namespace. */
 	@Column(name = "external_id_type", length = 128)
+	@KeywordField(normalizer = LOWERCASE)
 	private String externalIdType;
 
 	@Column(name = "external_id")
+	@KeywordField(normalizer = LOWERCASE)
 	private String externalId;
 
 	/** The role the participant had in what the note records. */
 	@Column(name = "role")
+	@KeywordField(normalizer = LOWERCASE)
 	private String role;
 
 	public static NoteParticipantEmbeddable create() {

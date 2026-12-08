@@ -1,0 +1,92 @@
+{
+	"_meta": {
+		"page": 1,
+		"limit": 100,
+		"count": 3,
+		"totalRecords": 3,
+		"totalPages": 1
+	},
+	"notes": [
+		{
+			"id": "a7000000-0000-0000-0000-000000000002",
+			"role": "CASEWORKER",
+			"subject": "Platsbesök",
+			"body": "Lokalen besöktes tillsammans med miljökontoret.",
+			"category": "MEETING",
+			"participants": [
+				{
+					"name": "Sam Berg",
+					"organizationName": "Miljökontoret"
+				}
+			],
+			"attachments": [],
+			"createdBy": "joe01doe",
+			"modifiedBy": "lis04son",
+			"created": "2026-01-02T10:00:00+01:00",
+			"modified": "2026-01-03T09:00:00+01:00",
+			"version": 2
+		},
+		{
+			"id": "a7000000-0000-0000-0000-000000000003",
+			"role": "FIRST_LINE_SUPPORT",
+			"subject": "Uppföljning",
+			"body": "Sökanden har skickat in kompletteringen.",
+			"category": "MEETING",
+			"participants": [],
+			"attachments": [],
+			"createdBy": "joe01doe",
+			"created": "2026-01-02T10:00:00+01:00",
+			"version": 0
+		},
+		{
+			"id": "a7000000-0000-0000-0000-000000000001",
+			"role": "FIRST_LINE_SUPPORT",
+			"subject": "Samtal med sökanden",
+			"body": "Sökanden ringde och frågade när beslutet kommer.",
+			"category": "PHONE_CALL",
+			"participants": [
+				{
+					"name": "Kim Andersson",
+					"organizationName": "Miljökontoret",
+					"externalIdType": "EMPLOYEE_ID",
+					"externalId": "kim01and",
+					"role": "Inspektör"
+				},
+				{
+					"name": "Lo Svensson"
+				}
+			],
+			"attachments": [
+				{
+					"id": "a5000000-0000-0000-0000-000000000002",
+					"fileName": "protokoll.txt",
+					"mimeType": "text/plain",
+					"fileSize": 3,
+					"sequenceNumber": 2,
+					"purpose": {
+						"id": "f6000000-0000-0000-0000-000000000005",
+						"name": "PROTOCOL",
+						"displayName": "Protokoll"
+					}
+				},
+				{
+					"id": "a5000000-0000-0000-0000-000000000001",
+					"fileName": "yttrande.txt",
+					"mimeType": "text/plain",
+					"fileSize": 3,
+					"sequenceNumber": 1,
+					"purpose": {
+						"id": "f6000000-0000-0000-0000-000000000001",
+						"name": "SUPPORTING",
+						"displayName": "Underlag"
+					}
+				}
+			],
+			"createdBy": "joe01doe",
+			"created": "2026-01-01T10:00:00+01:00",
+			"version": 1,
+			"modifiedBy": "jane02doe",
+			"modified": "${json-unit.any-string}"
+		}
+	]
+}

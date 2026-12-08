@@ -873,6 +873,9 @@ VALUES ('f7000000-0000-0000-0000-000000000001', 0, 'inomhus'),
 INSERT INTO statement_attachment(statement_id, attachment_id)
 VALUES ('f1000000-0000-0000-0000-000000000001', 'a5000000-0000-0000-0000-000000000001');
 
+INSERT INTO note_attachment(note_id, attachment_id)
+VALUES ('a7000000-0000-0000-0000-000000000001', 'a5000000-0000-0000-0000-000000000001');
+
 -- -----------------------------------
 -- JSON parameters
 --

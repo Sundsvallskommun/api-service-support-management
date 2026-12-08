@@ -305,7 +305,12 @@ is sent again on an errand that already holds it.
 `GET /{municipalityId}/{namespace}/errands/search` searches an OpenSearch index that
 [Hibernate Search](https://hibernate.org/search/) keeps in step with the errands and everything attached to them:
 stakeholders, parameters, JSON parameters, labels, external tags, contact reason, attachments (file name and MIME type),
-phases, measures, decisions, statements, investigations and communications.
+phases, measures, decisions, statements, investigations, communications and the notes stored in this service.
+The notes are searched under `notes.`: `notes.subject`, `notes.body`, `notes.role`, `notes.category`,
+`notes.createdBy`, `notes.modifiedBy`, `notes.created`, `notes.modified`, and of their participants
+`notes.participants.name`, `notes.participants.organizationName`, `notes.participants.externalIdType`,
+`notes.participants.externalId` and `notes.participants.role`. The notes of the notes service, read through `/notes`,
+are not in the index.
 The `query` parameter is a Lucene query string, documented in full on the endpoint in the API documentation.
 Drafts are left out of a search and of a count, as they are left out of the listing, unless the query names `lifecycle`:
 `lifecycle:DRAFT` finds them.

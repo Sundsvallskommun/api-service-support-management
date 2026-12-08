@@ -17,11 +17,12 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.supportmanagement.service.mapper.ErrandAttachmentMapper.toErrandAttachment;
 
 /**
- * Linking attachments of the errand to a handling artefact, the same way for all four kinds of artefact.
+ * Linking attachments of the errand to a handling artefact or a note, the same way for all four kinds of artefact and
+ * for the notes stored in SupportManagement.
  * <p>
- * Each artefact holds the attachments it uses in a collection of its own, backed by a join table. The caller passes in
- * that collection, and gets the lookup, the rule that the attachment belongs to the same errand as the artefact, and
- * the duplicate check from here.
+ * Each artefact, and each note, holds the attachments it uses in a collection of its own, backed by a join table. The
+ * caller passes in that collection, and gets the lookup, the rule that the attachment belongs to the same errand as the
+ * artefact or the note, and the duplicate check from here.
  * <p>
  * The purpose of an attachment is not written here; it is written through the attachment resource of the errand.
  */
@@ -29,8 +30,8 @@ import static se.sundsvall.supportmanagement.service.mapper.ErrandAttachmentMapp
 public class ArtefactAttachmentService {
 
 	private static final String ATTACHMENT_NOT_FOUND = "An attachment with id '%s' could not be found in errand with id '%s'";
-	private static final String ALREADY_LINKED = "An attachment with id '%s' is already linked to this artefact";
-	private static final String LINK_NOT_FOUND = "An attachment with id '%s' is not linked to this artefact";
+	private static final String ALREADY_LINKED = "An attachment with id '%s' is already linked";
+	private static final String LINK_NOT_FOUND = "An attachment with id '%s' is not linked";
 
 	private final AttachmentRepository attachmentRepository;
 	private final ErrandAttachmentService errandAttachmentService;

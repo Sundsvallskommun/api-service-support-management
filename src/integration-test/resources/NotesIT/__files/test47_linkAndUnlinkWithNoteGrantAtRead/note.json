@@ -1,0 +1,19 @@
+{
+	"id": "a7000000-0000-0000-0000-000000000005",
+	"role": "FIRST_LINE_SUPPORT",
+	"subject": "Samtal",
+	"body": "Kunden ringde om sin faktura.",
+	"participants": [],
+	"attachments": [
+		{
+			"id": "a5000000-0000-0000-0000-000000000004",
+			"fileName": "kvitto.txt",
+			"mimeType": "text/plain",
+			"fileSize": 3,
+			"sequenceNumber": 1
+		}
+	],
+	"createdBy": "fro01lin",
+	"created": "2026-01-01T10:00:00+01:00",
+	"version": 0
+}

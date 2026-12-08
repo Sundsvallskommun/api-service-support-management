@@ -98,12 +98,16 @@ class ErrandSearchResource {
 		their own properties by the names of the API model, and `jsonParameters.<key>.<path>`.
 		Of its communications: `communications.subject`, `communications.messageBody`, `communications.sender`, \
 		`communications.direction`, `communications.type`, `communications.sent`.
+		Of its notes under `/errand-notes`, not those under `/notes`: `notes.subject`, `notes.body`, `notes.role`, \
+		`notes.category`, `notes.createdBy`, `notes.modifiedBy`, `notes.created`, `notes.modified`, `notes.participants.name`, \
+		`notes.participants.organizationName`, `notes.participants.externalIdType`, `notes.participants.externalId`, \
+		`notes.participants.role`.
 
 		A search without a field looks in the text of all of the above.
 
 		Where a namespace enforces access control, what the user may not read they may not search either: the fields of a \
-		resource their labels do not reach (communications, decisions, statements, investigations, measures, parameters, JSON \
-		parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and \
+		resource their labels do not reach (communications, decisions, statements, investigations, notes, measures, \
+		parameters, JSON parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and \
 		JSON parameters their roles do not grant. A resource is reached whole or not at all: roles restrict the fields of the \
 		errand, not the fields of what hangs off it, so a role keeping the description of an errand from a user leaves the \
 		body of its communications searchable to them. Such fields are left out of a search without a field, and a query \

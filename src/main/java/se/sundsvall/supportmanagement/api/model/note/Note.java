@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
+import se.sundsvall.supportmanagement.api.model.attachment.ErrandAttachment;
 import se.sundsvall.supportmanagement.api.validation.NullOrNotBlank;
 import se.sundsvall.supportmanagement.api.validation.groups.OnCreate;
 import se.sundsvall.supportmanagement.api.validation.groups.OnUpdate;
@@ -72,6 +73,10 @@ public class Note {
 	private List<@NotNull(groups = {
 		Default.class, OnCreate.class, OnUpdate.class
 	}) @Valid NoteParticipant> participants;
+
+	@ArraySchema(schema = @Schema(implementation = ErrandAttachment.class, accessMode = READ_ONLY),
+		arraySchema = @Schema(description = "Attachments of the errand linked to this note, without their content, sorted by file name", accessMode = READ_ONLY))
+	private List<ErrandAttachment> attachments;
 
 	@Schema(description = "Identity of the caller who created the note", examples = "jo12doe", accessMode = READ_ONLY)
 	private String createdBy;
@@ -172,6 +177,19 @@ public class Note {
 		return this;
 	}
 
+	public List<ErrandAttachment> getAttachments() {
+		return attachments;
+	}
+
+	public void setAttachments(final List<ErrandAttachment> attachments) {
+		this.attachments = attachments;
+	}
+
+	public Note withAttachments(final List<ErrandAttachment> attachments) {
+		this.attachments = attachments;
+		return this;
+	}
+
 	public String getCreatedBy() {
 		return createdBy;
 	}
@@ -252,6 +270,7 @@ public class Note {
 			&& Objects.equals(body, that.body)
 			&& Objects.equals(category, that.category)
 			&& Objects.equals(participants, that.participants)
+			&& Objects.equals(attachments, that.attachments)
 			&& Objects.equals(createdBy, that.createdBy)
 			&& Objects.equals(modifiedBy, that.modifiedBy)
 			&& Objects.equals(created, that.created)
@@ -261,7 +280,7 @@ public class Note {
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, role, subject, body, category, participants, createdBy, modifiedBy, created, modified, version);
+		return Objects.hash(id, role, subject, body, category, participants, attachments, createdBy, modifiedBy, created, modified, version);
 	}
 
 	@Override
@@ -273,6 +292,7 @@ public class Note {
 			", body='" + body + '\'' +
 			", category='" + category + '\'' +
 			", participants=" + participants +
+			", attachments=" + attachments +
 			", createdBy='" + createdBy + '\'' +
 			", modifiedBy='" + modifiedBy + '\'' +
 			", created=" + created +

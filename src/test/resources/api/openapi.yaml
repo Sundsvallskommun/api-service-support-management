@@ -5,7 +5,7 @@ info:
   license:
     name: MIT License
     url: https://opensource.org/licenses/MIT
-  version: "19.0"
+  version: "19.1"
 servers:
 - url: http://localhost:35503
   description: Generated server url
@@ -10989,6 +10989,332 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/{namespace}/errands/{errandId}/errand-notes/{noteId}/attachments:
+    post:
+      tags:
+      - Errand notes (SupportManagement)
+      summary: Upload and link note attachment
+      description: "Stores the file as an attachment of the errand and links it to\
+        \ the note. Requires write access to the attachments of the errand as well.\
+        \ Linking moves the version of the note, so an ETag read before it no longer\
+        \ matches. The caller is named in the X-Sent-By header, which is required"
+      operationId: createNoteAttachment
+      parameters:
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w|\\-]+"
+        example: MY_NAMESPACE
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: noteId
+        in: path
+        description: Note id
+        required: true
+        schema:
+          type: string
+        example: 5f79a808-0ef3-4985-99b9-b12f23e202a7
+      - name: X-Request-Group-Id
+        in: header
+        description: "Optional UUID that groups related events and notifications for\
+          \ this operation. If omitted, no grouping is applied."
+        required: false
+        schema:
+          type: string
+          format: uuid
+        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+      - name: X-Trigger-Process
+        in: header
+        description: "Set to 'false' by a process engine writing to an errand it is\
+          \ itself running, to keep the write from waking that process again. An omitted\
+          \ header, and any other value, wakes it. Disregarded for ad account identities,\
+          \ whose writes always wake the process."
+        required: false
+        schema:
+          type: string
+        example: "false"
+      - name: X-notify
+        in: header
+        description: "Set to false to keep the operation from notifying the subscribers\
+          \ of the errand, on any channel. A change to the errand itself then notifies\
+          \ no one directly either, while a change to a note still notifies the users\
+          \ it would notify directly. Any other value, or leaving the header out,\
+          \ notifies as usual."
+        required: false
+        schema:
+          type: boolean
+          default: true
+        example: false
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                attachment:
+                  type: string
+                  format: binary
+              required:
+              - attachment
+        required: true
+      responses:
+        "201":
+          description: Successful operation
+          headers:
+            Location:
+              style: simple
+              schema:
+                type: string
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "500":
+          description: Internal Server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/{namespace}/errands/{errandId}/errand-notes/{noteId}/attachments/{attachmentId}:
+    post:
+      tags:
+      - Errand notes (SupportManagement)
+      summary: Link note attachment
+      description: "Links an attachment already on the errand to the note. Linking\
+        \ moves the version of the note, so an ETag read before it no longer matches.\
+        \ The caller is named in the X-Sent-By header, which is required"
+      operationId: linkNoteAttachment
+      parameters:
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w|\\-]+"
+        example: MY_NAMESPACE
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: noteId
+        in: path
+        description: Note id
+        required: true
+        schema:
+          type: string
+        example: 5f79a808-0ef3-4985-99b9-b12f23e202a7
+      - name: attachmentId
+        in: path
+        description: Attachment id
+        required: true
+        schema:
+          type: string
+        example: 5f79a808-0ef3-4985-99b9-b12f23e202a7
+      - name: X-Request-Group-Id
+        in: header
+        description: "Optional UUID that groups related events and notifications for\
+          \ this operation. If omitted, no grouping is applied."
+        required: false
+        schema:
+          type: string
+          format: uuid
+        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+      - name: X-Trigger-Process
+        in: header
+        description: "Set to 'false' by a process engine writing to an errand it is\
+          \ itself running, to keep the write from waking that process again. An omitted\
+          \ header, and any other value, wakes it. Disregarded for ad account identities,\
+          \ whose writes always wake the process."
+        required: false
+        schema:
+          type: string
+        example: "false"
+      - name: X-notify
+        in: header
+        description: "Set to false to keep the operation from notifying the subscribers\
+          \ of the errand, on any channel. A change to the errand itself then notifies\
+          \ no one directly either, while a change to a note still notifies the users\
+          \ it would notify directly. Any other value, or leaving the header out,\
+          \ notifies as usual."
+        required: false
+        schema:
+          type: boolean
+          default: true
+        example: false
+      responses:
+        "201":
+          description: Successful operation
+          headers:
+            Location:
+              style: simple
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrandAttachment"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Conflict - the attachment is already linked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "500":
+          description: Internal Server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Errand notes (SupportManagement)
+      summary: Unlink note attachment
+      description: "Removes the link between the note and the attachment. The attachment\
+        \ itself stays on the errand. Unlinking moves the version of the note, so\
+        \ an ETag read before it no longer matches. The caller is named in the X-Sent-By\
+        \ header, which is required"
+      operationId: unlinkNoteAttachment
+      parameters:
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w|\\-]+"
+        example: MY_NAMESPACE
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: noteId
+        in: path
+        description: Note id
+        required: true
+        schema:
+          type: string
+        example: 5f79a808-0ef3-4985-99b9-b12f23e202a7
+      - name: attachmentId
+        in: path
+        description: Attachment id
+        required: true
+        schema:
+          type: string
+        example: 5f79a808-0ef3-4985-99b9-b12f23e202a7
+      - name: X-Request-Group-Id
+        in: header
+        description: "Optional UUID that groups related events and notifications for\
+          \ this operation. If omitted, no grouping is applied."
+        required: false
+        schema:
+          type: string
+          format: uuid
+        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+      - name: X-Trigger-Process
+        in: header
+        description: "Set to 'false' by a process engine writing to an errand it is\
+          \ itself running, to keep the write from waking that process again. An omitted\
+          \ header, and any other value, wakes it. Disregarded for ad account identities,\
+          \ whose writes always wake the process."
+        required: false
+        schema:
+          type: string
+        example: "false"
+      - name: X-notify
+        in: header
+        description: "Set to false to keep the operation from notifying the subscribers\
+          \ of the errand, on any channel. A change to the errand itself then notifies\
+          \ no one directly either, while a change to a note still notifies the users\
+          \ it would notify directly. Any other value, or leaving the header out,\
+          \ notifies as usual."
+        required: false
+        schema:
+          type: boolean
+          default: true
+        example: false
+      responses:
+        "204":
+          description: Successful operation
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "500":
+          description: Internal Server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/{namespace}/errands/{errandId}/decisions:
     get:
       tags:
@@ -21282,8 +21608,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Conflict - the attachment belongs to a decision that can no
-            longer be changed
+          description: "Conflict - the attachment belongs to a decision that can no\
+            \ longer be changed, or a note of the errand links it"
           content:
             application/problem+json:
               schema:
@@ -24482,10 +24808,11 @@ paths:
           Of its phases: `phases.phase.name`, `phases.phase.displayName`, `phases.started`, `phases.ended`.
           Of its measures, decisions, statements and investigations, under `measures.`, `decisions.`, `statements.` and `investigations.`: `type`, `status`, `title`, `description`, `dueAt`, `completedAt`, `createdBy`, `modifiedBy`, `created`, their own properties by the names of the API model, and `jsonParameters.<key>.<path>`.
           Of its communications: `communications.subject`, `communications.messageBody`, `communications.sender`, `communications.direction`, `communications.type`, `communications.sent`.
+          Of its notes under `/errand-notes`, not those under `/notes`: `notes.subject`, `notes.body`, `notes.role`, `notes.category`, `notes.createdBy`, `notes.modifiedBy`, `notes.created`, `notes.modified`, `notes.participants.name`, `notes.participants.organizationName`, `notes.participants.externalIdType`, `notes.participants.externalId`, `notes.participants.role`.
 
           A search without a field looks in the text of all of the above.
 
-          Where a namespace enforces access control, what the user may not read they may not search either: the fields of a resource their labels do not reach (communications, decisions, statements, investigations, measures, parameters, JSON parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and JSON parameters their roles do not grant. A resource is reached whole or not at all: roles restrict the fields of the errand, not the fields of what hangs off it, so a role keeping the description of an errand from a user leaves the body of its communications searchable to them. Such fields are left out of a search without a field, and a query naming one of them, or sorting on one, is refused with 403, as is a wildcard in a field name.
+          Where a namespace enforces access control, what the user may not read they may not search either: the fields of a resource their labels do not reach (communications, decisions, statements, investigations, notes, measures, parameters, JSON parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and JSON parameters their roles do not grant. A resource is reached whole or not at all: roles restrict the fields of the errand, not the fields of what hangs off it, so a role keeping the description of an errand from a user leaves the body of its communications searchable to them. Such fields are left out of a search without a field, and a query naming one of them, or sorting on one, is refused with 403, as is a wildcard in a field name.
 
           An errand is searched by what the user may read of it, which differs with how they hold it: an errand their labels cover is searched by everything their roles allow, one they cover at limited read only by what the namespace exposes for a limited read, and one they reported by its reporter fields. A query naming a field of one of these and not of another is answered from the errands where it may be read, without a refusal; it is refused only when no errand of the user can answer it.
 
@@ -24664,10 +24991,11 @@ paths:
           Of its phases: `phases.phase.name`, `phases.phase.displayName`, `phases.started`, `phases.ended`.
           Of its measures, decisions, statements and investigations, under `measures.`, `decisions.`, `statements.` and `investigations.`: `type`, `status`, `title`, `description`, `dueAt`, `completedAt`, `createdBy`, `modifiedBy`, `created`, their own properties by the names of the API model, and `jsonParameters.<key>.<path>`.
           Of its communications: `communications.subject`, `communications.messageBody`, `communications.sender`, `communications.direction`, `communications.type`, `communications.sent`.
+          Of its notes under `/errand-notes`, not those under `/notes`: `notes.subject`, `notes.body`, `notes.role`, `notes.category`, `notes.createdBy`, `notes.modifiedBy`, `notes.created`, `notes.modified`, `notes.participants.name`, `notes.participants.organizationName`, `notes.participants.externalIdType`, `notes.participants.externalId`, `notes.participants.role`.
 
           A search without a field looks in the text of all of the above.
 
-          Where a namespace enforces access control, what the user may not read they may not search either: the fields of a resource their labels do not reach (communications, decisions, statements, investigations, measures, parameters, JSON parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and JSON parameters their roles do not grant. A resource is reached whole or not at all: roles restrict the fields of the errand, not the fields of what hangs off it, so a role keeping the description of an errand from a user leaves the body of its communications searchable to them. Such fields are left out of a search without a field, and a query naming one of them, or sorting on one, is refused with 403, as is a wildcard in a field name.
+          Where a namespace enforces access control, what the user may not read they may not search either: the fields of a resource their labels do not reach (communications, decisions, statements, investigations, notes, measures, parameters, JSON parameters, attachments), the fields of the errand itself their roles keep from them, and the keys of parameters and JSON parameters their roles do not grant. A resource is reached whole or not at all: roles restrict the fields of the errand, not the fields of what hangs off it, so a role keeping the description of an errand from a user leaves the body of its communications searchable to them. Such fields are left out of a search without a field, and a query naming one of them, or sorting on one, is refused with 403, as is a wildcard in a field name.
 
           An errand is searched by what the user may read of it, which differs with how they hold it: an errand their labels cover is searched by everything their roles allow, one they cover at limited read only by what the namespace exposes for a limited read, and one they reported by its reporter fields. A query naming a field of one of these and not of another is answered from the errands where it may be read, without a refusal; it is refused only when no errand of the user can answer it.
 
@@ -29813,6 +30141,14 @@ components:
           items:
             $ref: "#/components/schemas/NoteParticipant"
           maxItems: 100
+        attachments:
+          type: array
+          description: "Attachments of the errand linked to this note, without their\
+            \ content, sorted by file name"
+          items:
+            $ref: "#/components/schemas/ErrandAttachment"
+            readOnly: true
+          readOnly: true
         createdBy:
           type: string
           description: Identity of the caller who created the note

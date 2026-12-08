@@ -2,6 +2,7 @@ package se.sundsvall.supportmanagement.service.mapper;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import se.sundsvall.supportmanagement.api.model.revision.Revision;
 import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
+import se.sundsvall.supportmanagement.integration.db.model.AttachmentEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandLabelEmbeddable;
 import se.sundsvall.supportmanagement.integration.db.model.MetadataLabelEntity;
@@ -140,6 +142,46 @@ class RevisionMapperTest {
 			.doesNotContain("ATTACHMENT_ID-1")
 			.doesNotContain("errandEntity")
 			.doesNotContain("attachment");
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note links each attachment it uses by its id and its file name, and holds nothing else of the attachment or the errand it belongs to")
+	void toSerializedSnapshotOfANoteLinksItsAttachments() {
+		final var attachments = errandsRepository.getReferenceById("ERRAND_ID-1").getAttachments();
+
+		assertThat(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(attachments)))
+			.endsWith("""
+				"attachmentLinks":[{"id":"ATTACHMENT_ID-1","fileName":"Test_image.jpg"}]}""")
+			.doesNotContain("\"attachments\"")
+			.doesNotContain("image/jpeg")
+			.doesNotContain("attachmentData")
+			.doesNotContain("errandEntity")
+			.doesNotContain("ERRAND_ID-1");
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note links its attachments in the order of their ids, whatever their file names and the order the note holds them in, and leaves the order of the note alone")
+	void toSerializedSnapshotOfANoteLinksItsAttachmentsInOrder() {
+		final var first = AttachmentEntity.create().withId("ATTACHMENT-1").withFileName("bilaga.pdf");
+		final var second = AttachmentEntity.create().withId("ATTACHMENT-2").withFileName("Bilaga.pdf");
+		final var third = AttachmentEntity.create().withId("ATTACHMENT-0").withFileName("yttrande.txt");
+		final var linkedLast = new ArrayList<>(List.of(third, second, first));
+
+		final var snapshot = RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(linkedLast));
+
+		assertThat(snapshot)
+			.isEqualTo(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(List.of(first, second, third))))
+			.endsWith("""
+				"attachmentLinks":[{"id":"ATTACHMENT-0","fileName":"yttrande.txt"},{"id":"ATTACHMENT-1","fileName":"bilaga.pdf"},{"id":"ATTACHMENT-2","fileName":"Bilaga.pdf"}]}""");
+		assertThat(linkedLast).containsExactly(third, second, first);
+	}
+
+	@Test
+	@DisplayName("Verification that the snapshot of a note linking no attachment holds no links")
+	void toSerializedSnapshotOfANoteLinkingNoAttachment() {
+		assertThat(RevisionMapper.toSerializedSnapshot(createNoteEntity().withAttachments(new ArrayList<>())))
+			.endsWith("""
+				"attachmentLinks":[]}""");
 	}
 
 	@Test

@@ -8,11 +8,15 @@ import jakarta.persistence.ForeignKey;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -21,6 +25,12 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.TimeZoneStorage;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.search.mapper.pojo.bridge.mapping.annotation.ValueBinderRef;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexedEmbedded;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.KeywordField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.NonStandardField;
+import se.sundsvall.supportmanagement.integration.db.search.OffsetDateTimeBinder;
 
 import static jakarta.persistence.FetchType.LAZY;
 import static java.time.OffsetDateTime.now;
@@ -28,11 +38,14 @@ import static java.time.ZoneId.systemDefault;
 import static java.time.temporal.ChronoUnit.MILLIS;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
+import static se.sundsvall.supportmanagement.integration.db.search.SearchAnalysisConfigurer.LOWERCASE;
+import static se.sundsvall.supportmanagement.integration.db.search.SearchAnalysisConfigurer.TEXT;
 
 /**
  * A note on an errand, written by a caseworker or a service.
  * <p>
- * The note is removed by the database together with its errand, and its participants together with the note.
+ * The note is removed by the database together with its errand, and its participants and its links to attachments
+ * together with the note.
  */
 @Entity
 @Table(name = "note",
@@ -60,16 +73,20 @@ public class NoteEntity {
 
 	/** The role of the author. */
 	@Column(name = "role", nullable = false)
+	@KeywordField(normalizer = LOWERCASE)
 	private String role;
 
 	@Column(name = "subject", nullable = false)
+	@FullTextField(analyzer = TEXT)
 	private String subject;
 
 	@Column(name = "body", nullable = false, length = LONG32)
+	@FullTextField(analyzer = TEXT)
 	private String body;
 
 	/** One of the note categories the namespace has registered, by its name. See {@link NoteCategoryEntity}. */
 	@Column(name = "category")
+	@KeywordField(normalizer = LOWERCASE)
 	private String category;
 
 	@ElementCollection
@@ -77,21 +94,50 @@ public class NoteEntity {
 		joinColumns = @JoinColumn(name = "note_id", foreignKey = @ForeignKey(name = "fk_note_participant_note_id")))
 	@OnDelete(action = OnDeleteAction.CASCADE)
 	@OrderColumn(name = "participant_order", nullable = false, columnDefinition = "integer default 0")
+	@IndexedEmbedded
 	private List<NoteParticipantEmbeddable> participants;
+
+	/**
+	 * The attachments of the errand this note uses.
+	 * <p>
+	 * The attachments stay owned by the errand: nothing cascades towards the attachment, and a row of the join table is
+	 * removed by the database when either side goes. The note owns the join table, so linking or unlinking an attachment
+	 * is a change of the note, and an attachment a note links cannot be removed from the errand until the note unlinks it.
+	 * Read in the order of the file names, and of the ids for the same file name.
+	 */
+	@ManyToMany
+	@JoinTable(name = "note_attachment",
+		joinColumns = @JoinColumn(name = "note_id"),
+		inverseJoinColumns = @JoinColumn(name = "attachment_id"),
+		foreignKey = @ForeignKey(name = "fk_note_attachment_note_id", options = "on delete cascade"),
+		inverseForeignKey = @ForeignKey(name = "fk_note_attachment_attachment_id", options = "on delete cascade"),
+		uniqueConstraints = @UniqueConstraint(name = "uq_note_attachment_note_id_attachment_id", columnNames = {
+			"note_id", "attachment_id"
+		}),
+		indexes = {
+			@Index(name = "idx_note_attachment_note_id", columnList = "note_id"),
+			@Index(name = "idx_note_attachment_attachment_id", columnList = "attachment_id")
+		})
+	@OrderBy("fileName, id")
+	private List<AttachmentEntity> attachments;
 
 	/** The identity of the caller that wrote the note: an AD account, or the name of a service. */
 	@Column(name = "created_by")
+	@KeywordField(normalizer = LOWERCASE)
 	private String createdBy;
 
 	@Column(name = "modified_by")
+	@KeywordField(normalizer = LOWERCASE)
 	private String modifiedBy;
 
 	@Column(name = "created")
 	@TimeZoneStorage(NORMALIZE)
+	@NonStandardField(valueBinder = @ValueBinderRef(type = OffsetDateTimeBinder.class))
 	private OffsetDateTime created;
 
 	@Column(name = "modified")
 	@TimeZoneStorage(NORMALIZE)
+	@NonStandardField(valueBinder = @ValueBinderRef(type = OffsetDateTimeBinder.class))
 	private OffsetDateTime modified;
 
 	/** Carries the ETag of the resource. */
@@ -237,6 +283,19 @@ public class NoteEntity {
 		return this;
 	}
 
+	public List<AttachmentEntity> getAttachments() {
+		return attachments;
+	}
+
+	public void setAttachments(final List<AttachmentEntity> attachments) {
+		this.attachments = attachments;
+	}
+
+	public NoteEntity withAttachments(final List<AttachmentEntity> attachments) {
+		this.attachments = attachments;
+		return this;
+	}
+
 	public String getCreatedBy() {
 		return createdBy;
 	}
@@ -303,7 +362,7 @@ public class NoteEntity {
 	}
 
 	/**
-	 * Equality over every field apart from the errand.
+	 * Equality over every field apart from the errand and the attachments.
 	 */
 	@Override
 	public boolean equals(final Object o) {

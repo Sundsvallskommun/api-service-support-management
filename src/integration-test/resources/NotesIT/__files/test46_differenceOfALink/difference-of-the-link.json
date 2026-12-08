@@ -1,0 +1,9 @@
+{
+	"operations": [
+		{
+			"op": "add",
+			"path": "/attachmentLinks/1",
+			"value": "{ \"id\" : \"a5000000-0000-0000-0000-000000000002\", \"fileName\" : \"protokoll.txt\"}"
+		}
+	]
+}

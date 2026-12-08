@@ -16,6 +16,7 @@
 			"name": "Lo Svensson"
 		}
 	],
+	"attachments": [],
 	"createdBy": "jane02doe",
 	"created": "${json-unit.any-string}",
 	"version": 0

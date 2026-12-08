@@ -325,13 +325,13 @@ public class ErrandEntity {
 	private List<MeasureEntity> measures;
 
 	/**
-	 * The associations below, which exist for the search index only. Decisions, statements and investigations are read
-	 * and written through their own resources, and communications are tied to the errand by its number rather than a
+	 * The associations below, which exist for the search index only. Decisions, statements, investigations and notes are
+	 * read and written through their own resources, and communications are tied to the errand by its number rather than a
 	 * key, so none of them is otherwise a collection on the errand. Nothing cascades through them, they are kept out of
 	 * equals, hashCode and toString so that comparing or logging an errand never loads them, and the errand listing
 	 * refuses to filter on them, since they were never reachable there and are guarded on their own resources.
 	 */
-	public static final Set<String> INDEX_ONLY_ASSOCIATIONS = Set.of("decisions", "statements", "investigations", "communications");
+	public static final Set<String> INDEX_ONLY_ASSOCIATIONS = Set.of("decisions", "statements", "investigations", "notes", "communications");
 
 	@OneToMany(mappedBy = "errandEntity", fetch = LAZY)
 	@IndexedEmbedded(name = ErrandIndex.DECISIONS)
@@ -344,6 +344,10 @@ public class ErrandEntity {
 	@OneToMany(mappedBy = "errandEntity", fetch = LAZY)
 	@IndexedEmbedded(name = ErrandIndex.INVESTIGATIONS)
 	private List<InvestigationEntity> investigations;
+
+	@OneToMany(mappedBy = "errandEntity", fetch = LAZY)
+	@IndexedEmbedded(name = ErrandIndex.NOTES)
+	private List<NoteEntity> notes;
 
 	@OneToMany(mappedBy = "errand", fetch = LAZY)
 	@IndexedEmbedded(name = ErrandIndex.COMMUNICATIONS, includePaths = {
@@ -940,6 +944,14 @@ public class ErrandEntity {
 
 	public void setInvestigations(final List<InvestigationEntity> investigations) {
 		this.investigations = investigations;
+	}
+
+	public List<NoteEntity> getNotes() {
+		return notes;
+	}
+
+	public void setNotes(final List<NoteEntity> notes) {
+		this.notes = notes;
 	}
 
 	public List<CommunicationEntity> getCommunications() {

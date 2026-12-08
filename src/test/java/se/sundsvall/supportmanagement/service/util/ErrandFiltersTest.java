@@ -73,15 +73,19 @@ class ErrandFiltersTest {
 		"status:'NEW' and decisions.justification~'%x%'",
 		"statements.responseText:'x'",
 		"investigations.summary:'x'",
+		"notes.body~'%x%'",
+		"notes.participants.name:'x'",
 		// Named without a field of their own, which tells whether the rows are there at all
 		"communications is not empty",
 		"communications is empty",
 		"size(communications) > 0",
 		"status:'NEW' and size(decisions) > 2",
+		"notes is not empty",
 		// Reached through the reference a child carries back to the errand, which is a path like any other to spring-filter
 		"stakeholders.errandEntity.communications.messageBody~'%secret%'",
 		"parameters.errandEntity.decisions.justification~'%x%'",
 		"attachments.errandEntity.statements.responseText:'x'",
+		"attachments.errandEntity.notes.body:'x'",
 		"stakeholders.errandEntity.communications is not empty",
 		// Further in, behind another operator
 		"not (status:'NEW' or (title:'x' and communications.subject~'%x%'))",
@@ -97,7 +101,7 @@ class ErrandFiltersTest {
 		final var e = assertThrows(ThrowableProblem.class, () -> ErrandFilters.verifyFilterable(filterNode));
 
 		assertThat(e.getStatus()).isEqualTo(BAD_REQUEST);
-		assertThat(e.getDetail()).matches("Filtering on '(communications|decisions|statements|investigations)' is not supported");
+		assertThat(e.getDetail()).matches("Filtering on '(communications|decisions|statements|investigations|notes)' is not supported");
 	}
 
 	@ParameterizedTest
@@ -125,6 +129,7 @@ class ErrandFiltersTest {
 		"decisions.justification",
 		"statements.responseText",
 		"investigations.summary",
+		"notes.body",
 		"communications",
 		"stakeholders.errandEntity.communications.messageBody",
 		// Spelled as the repository resolves it rather than as it is named
@@ -138,7 +143,7 @@ class ErrandFiltersTest {
 		final var e = assertThrows(ThrowableProblem.class, () -> ErrandFilters.verifySortable(pageable));
 
 		assertThat(e.getStatus()).isEqualTo(BAD_REQUEST);
-		assertThat(e.getDetail()).matches("Sorting on '(communications|decisions|statements|investigations)' is not supported");
+		assertThat(e.getDetail()).matches("Sorting on '(communications|decisions|statements|investigations|notes)' is not supported");
 	}
 
 	/** The entities are guarded on whichever association reaches them, not only on the associations of the errand. */

@@ -10,6 +10,7 @@ import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.supportmanagement.integration.db.model.DecisionEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.integration.db.model.InvestigationEntity;
+import se.sundsvall.supportmanagement.integration.db.model.NoteEntity;
 import se.sundsvall.supportmanagement.integration.db.model.StatementEntity;
 import se.sundsvall.supportmanagement.integration.db.model.communication.CommunicationEntity;
 
@@ -33,7 +34,7 @@ public final class ErrandFilters {
 	static final String NOT_SORTABLE = "Sorting on '%s' is not supported";
 
 	// The entities behind the index-only associations, guarded on resources of their own
-	private static final Set<Class<?>> GUARDED_ENTITIES = Set.of(DecisionEntity.class, StatementEntity.class, InvestigationEntity.class, CommunicationEntity.class);
+	private static final Set<Class<?>> GUARDED_ENTITIES = Set.of(DecisionEntity.class, StatementEntity.class, InvestigationEntity.class, NoteEntity.class, CommunicationEntity.class);
 
 	private ErrandFilters() {}
 

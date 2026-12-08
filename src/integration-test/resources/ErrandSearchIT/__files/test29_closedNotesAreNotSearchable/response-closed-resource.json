@@ -1,0 +1,5 @@
+{
+	"title": "Forbidden",
+	"status": 403,
+	"detail": "Resource 'errand/note' not searchable by user 'fro02lin'"
+}

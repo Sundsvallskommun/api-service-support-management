@@ -742,6 +742,11 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table note_attachment (
+        attachment_id varchar(255) not null,
+        note_id varchar(255) not null
+    ) engine=InnoDB;
+
     create table note_category (
         deprecated bit not null,
         sort_order integer,
@@ -1589,6 +1594,15 @@
     create index idx_note_municipality_id_namespace 
        on note (municipality_id, namespace);
 
+    create index idx_note_attachment_note_id 
+       on note_attachment (note_id);
+
+    create index idx_note_attachment_attachment_id 
+       on note_attachment (attachment_id);
+
+    alter table if exists note_attachment 
+       add constraint uq_note_attachment_note_id_attachment_id unique (note_id, attachment_id);
+
     create index idx_note_category_namespace_municipality_id
        on note_category (namespace, municipality_id);
 
@@ -2065,6 +2079,18 @@
        add constraint fk_note_errand_id 
        foreign key (errand_id) 
        references errand (id) 
+       on delete cascade;
+
+    alter table if exists note_attachment 
+       add constraint fk_note_attachment_attachment_id 
+       foreign key (attachment_id) 
+       references attachment (id) 
+       on delete cascade;
+
+    alter table if exists note_attachment 
+       add constraint fk_note_attachment_note_id 
+       foreign key (note_id) 
+       references note (id) 
        on delete cascade;
 
     alter table if exists note_participant 
