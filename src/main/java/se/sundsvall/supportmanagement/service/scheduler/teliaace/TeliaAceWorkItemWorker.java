@@ -26,6 +26,8 @@ import se.sundsvall.supportmanagement.integration.teliaace.TeliaAceClient;
 import se.sundsvall.supportmanagement.integration.teliaace.UpdateContactDataRequest;
 
 import static java.time.OffsetDateTime.now;
+import static se.sundsvall.supportmanagement.integration.teliaace.TeliaAceText.MAX_FIELD_LENGTH;
+import static se.sundsvall.supportmanagement.integration.teliaace.TeliaAceText.truncate;
 
 /**
  * Delivers a queued work item to Telia ACE: creates a work item the first time an errand is notified, and updates
@@ -43,11 +45,14 @@ public class TeliaAceWorkItemWorker {
 	private static final String WORKITEM_SOURCE = "draken";
 	private static final String WORKITEM_INSTRUCTION = "Öppna ärendet i Draken";
 	private static final String CUSTOM_KEY_PREDEFINED_AGENT_NAME = "predefTargetAgentName";
+	private static final String NO_SUBJECT_FALLBACK = "Nytt ärende i Draken";
 
-	// Per InterfaceSpecification_WorkItemInterfaceProxy_REST_rev8.0.pdf §3.1, AddWorkItem's "workitem" field reads
-	// back through UpdateContactData as the custom data key named "workItem".
+	// AddWorkItem's "workitem" field reads back through UpdateContactData as the custom data key named "workItem".
 	private static final String CONTACT_DATA_KEY_WORKITEM = "workItem";
 	private static final String UNKNOWN_SENDER = "okänd avsändare";
+	private static final String NO_SUBJECT = "(inget ämne)";
+	private static final String UPDATE_PREFIX = "Nytt meddelande från %s: ";
+	private static final String UPDATE_SUFFIX = ". " + WORKITEM_INSTRUCTION;
 
 	// Must be told apart from a work item Telia ACE rejects outright (TeliaAceConfiguration puts these statuses in
 	// ProblemErrorDecoder's bypass list so ClientProblem.getStatus() carries them instead of a normalized BAD_GATEWAY).
@@ -155,7 +160,7 @@ public class TeliaAceWorkItemWorker {
 	private AddWorkItemRequest toAddRequest(final TeliaAceWorkItemEntity workItem) {
 		return new AddWorkItemRequest(
 			workItem.getFromAddress(),
-			workItem.getSubject(),
+			Optional.ofNullable(workItem.getSubject()).orElse(NO_SUBJECT_FALLBACK),
 			entrance,
 			ERRAND,
 			WORKITEM_INSTRUCTION,
@@ -167,8 +172,18 @@ public class TeliaAceWorkItemWorker {
 	private UpdateContactDataRequest toUpdateRequest(final TeliaAceWorkItemEntity workItem) {
 		final var sender = Optional.ofNullable(workItem.getFromAddress()).orElse(UNKNOWN_SENDER);
 		final var customKeys = new HashMap<>(Optional.ofNullable(toCustomKeys(workItem)).orElse(Map.of()));
-		customKeys.put(CONTACT_DATA_KEY_WORKITEM, "Nytt meddelande mottaget från %s. %s".formatted(sender, WORKITEM_INSTRUCTION));
+		customKeys.put(CONTACT_DATA_KEY_WORKITEM, toUpdateText(sender, workItem.getSubject()));
 		return new UpdateContactDataRequest(customKeys);
+	}
+
+	/**
+	 * Builds the update text, truncating the subject so the whole text fits within the
+	 * {@code MAX_FIELD_LENGTH} Telia ACE accepts. A missing subject is shown as {@code NO_SUBJECT}.
+	 */
+	private String toUpdateText(final String sender, final String subject) {
+		final var prefix = UPDATE_PREFIX.formatted(sender);
+		final var room = MAX_FIELD_LENGTH - prefix.length() - UPDATE_SUFFIX.length();
+		return prefix + truncate(Optional.ofNullable(subject).orElse(NO_SUBJECT), room) + UPDATE_SUFFIX;
 	}
 
 	private Map<String, String> toCustomKeys(final TeliaAceWorkItemEntity workItem) {

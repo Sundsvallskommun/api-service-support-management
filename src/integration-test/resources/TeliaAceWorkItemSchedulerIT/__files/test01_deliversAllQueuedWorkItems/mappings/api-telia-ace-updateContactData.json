@@ -11,7 +11,7 @@
 			{
 				"equalToJson": {
 					"customKeys": {
-						"workItem": "Nytt meddelande mottaget från bertil.bengtsson@example.com. Öppna ärendet i Draken",
+						"workItem": "Nytt meddelande från bertil.bengtsson@example.com: (inget ämne). Öppna ärendet i Draken",
 						"predefTargetAgentName": "jep11jep"
 					}
 				}
