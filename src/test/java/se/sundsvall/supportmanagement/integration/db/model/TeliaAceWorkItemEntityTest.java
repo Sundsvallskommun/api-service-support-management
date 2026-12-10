@@ -41,7 +41,7 @@ class TeliaAceWorkItemEntityTest {
 		final var municipalityId = "2281";
 		final var namespace = "KONTAKTSUNDSVALL";
 		final var fromAddress = "anna.andersson@example.com";
-		final var subject = "Nytt ärende i Draken";
+		final var subject = "Fråga om bygglov";
 		final var contentUrl = "https://draken.sundsvall.se/kontaktsundsvall/arende/KS-123456";
 		final var predefinedAgentName = "jep11jep";
 

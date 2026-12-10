@@ -52,6 +52,7 @@ class EmailReaderTeliaAceNotificationIT extends AbstractAppTest {
 		assertThat(workItems).singleElement().satisfies(workItem -> {
 			assertThat(workItem.getErrandId()).isEqualTo(errand.getFirst().getId());
 			assertThat(workItem.getFromAddress()).isEqualTo("anna.andersson@example.com");
+			assertThat(workItem.getSubject()).isEqualTo("Ansökan om bygglov för fastighet TESTVÄGEN 1");
 			assertThat(workItem.getContentUrl()).isEqualTo("https://draken.sundsvall.se/namespace-ta/arende/" + errand.getFirst().getErrandNumber());
 		});
 	}
