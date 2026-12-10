@@ -17,6 +17,7 @@ import se.sundsvall.supportmanagement.integration.db.model.TeliaAceWorkItemEntit
 import se.sundsvall.supportmanagement.service.mapper.NamespaceConfigMapper;
 
 import static org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW;
+import static se.sundsvall.supportmanagement.integration.teliaace.TeliaAceText.sanitizeSubject;
 
 /**
  * Queues a Telia ACE work item for an errand touched by the email reader. Queuing happens after the errand's own
@@ -27,8 +28,6 @@ import static org.springframework.transaction.TransactionDefinition.PROPAGATION_
 public class TeliaAceWorkItemService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(TeliaAceWorkItemService.class);
-
-	private static final String SUBJECT = "Nytt ärende i Draken";
 
 	// A global kill switch independent of the per-namespace toggle, so the feature can be turned on for every
 	// namespace at once once it is ready for production, without editing namespace config rows before then. Off by
@@ -86,7 +85,9 @@ public class TeliaAceWorkItemService {
 			.withMunicipalityId(errand.getMunicipalityId())
 			.withNamespace(errand.getNamespace())
 			.withFromAddress(email.getSender())
-			.withSubject(SUBJECT)
+			// A missing subject is queued as null rather than as a fallback text, so the worker can tell it apart from
+			// a real subject when it builds an update
+			.withSubject(sanitizeSubject(email.getSubject()))
 			.withContentUrl("%s/arende/%s".formatted(baseUrl, errand.getErrandNumber()))
 			.withPredefinedAgentName(errand.getAssignedUserId()));
 	}

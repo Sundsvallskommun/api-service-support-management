@@ -108,7 +108,7 @@ class TeliaAceWorkItemWorkerTest {
 			.withId("id-1")
 			.withErrandId(ERRAND_ID)
 			.withFromAddress("anna.andersson@example.com")
-			.withSubject("Nytt ärende i Draken")
+			.withSubject("Fråga om bygglov")
 			.withContentUrl("https://draken.sundsvall.se/kontaktsundsvall/arende/KS-123456");
 		errandExists();
 		when(contactRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.empty());
@@ -119,7 +119,7 @@ class TeliaAceWorkItemWorkerTest {
 		verify(teliaAceClientMock).addWorkItem(addRequestCaptor.capture());
 		final var request = addRequestCaptor.getValue();
 		assertThat(request.from()).isEqualTo("anna.andersson@example.com");
-		assertThat(request.subject()).isEqualTo("Nytt ärende i Draken");
+		assertThat(request.subject()).isEqualTo("Fråga om bygglov");
 		assertThat(request.entrance()).isEqualTo(ENTRANCE);
 		assertThat(request.errand()).isEqualTo("w01");
 		assertThat(request.workitem()).isEqualTo("Öppna ärendet i Draken");
@@ -132,6 +132,19 @@ class TeliaAceWorkItemWorkerTest {
 		assertThat(contactCaptor.getValue().getEmailUid()).isEqualTo(EMAIL_UID);
 
 		verify(workItemRepositoryMock).delete(workItem);
+	}
+
+	@Test
+	void process_withNoContactYetAndNoSubject_sendsTheFallbackSubject() {
+		final var workItem = TeliaAceWorkItemEntity.create().withId("id-1").withErrandId(ERRAND_ID);
+		errandExists();
+		when(contactRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.empty());
+		when(teliaAceClientMock.addWorkItem(any())).thenReturn(new AddWorkItemResponse("request-1", "42", EMAIL_UID));
+
+		worker.process(workItem);
+
+		verify(teliaAceClientMock).addWorkItem(addRequestCaptor.capture());
+		assertThat(addRequestCaptor.getValue().subject()).isEqualTo("Nytt ärende i Draken");
 	}
 
 	@Test
@@ -182,7 +195,8 @@ class TeliaAceWorkItemWorkerTest {
 		final var workItem = TeliaAceWorkItemEntity.create()
 			.withId("id-1")
 			.withErrandId(ERRAND_ID)
-			.withFromAddress("anna.andersson@example.com");
+			.withFromAddress("anna.andersson@example.com")
+			.withSubject("Fråga om bygglov");
 		errandExists();
 		when(contactRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.of(contact()));
 
@@ -190,7 +204,7 @@ class TeliaAceWorkItemWorkerTest {
 
 		verify(teliaAceClientMock).updateContactData(same(EMAIL_UID), updateRequestCaptor.capture());
 		assertThat(updateRequestCaptor.getValue().customKeys())
-			.isEqualTo(Map.of("workItem", "Nytt meddelande mottaget från anna.andersson@example.com. Öppna ärendet i Draken"));
+			.isEqualTo(Map.of("workItem", "Nytt meddelande från anna.andersson@example.com: Fråga om bygglov. Öppna ärendet i Draken"));
 		verify(teliaAceClientMock, never()).addWorkItem(any());
 		verify(contactRepositoryMock, never()).save(any());
 		verify(workItemRepositoryMock).delete(workItem);
@@ -206,7 +220,44 @@ class TeliaAceWorkItemWorkerTest {
 
 		verify(teliaAceClientMock).updateContactData(any(), updateRequestCaptor.capture());
 		assertThat(updateRequestCaptor.getValue().customKeys())
-			.isEqualTo(Map.of("workItem", "Nytt meddelande mottaget från okänd avsändare. Öppna ärendet i Draken"));
+			.isEqualTo(Map.of("workItem", "Nytt meddelande från okänd avsändare: (inget ämne). Öppna ärendet i Draken"));
+	}
+
+	@Test
+	void process_whenContactAlreadyExistsAndNoSubject_usesNoSubjectNote() {
+		final var workItem = TeliaAceWorkItemEntity.create()
+			.withId("id-1")
+			.withErrandId(ERRAND_ID)
+			.withFromAddress("anna.andersson@example.com");
+		errandExists();
+		when(contactRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.of(contact()));
+
+		worker.process(workItem);
+
+		verify(teliaAceClientMock).updateContactData(any(), updateRequestCaptor.capture());
+		assertThat(updateRequestCaptor.getValue().customKeys())
+			.isEqualTo(Map.of("workItem", "Nytt meddelande från anna.andersson@example.com: (inget ämne). Öppna ärendet i Draken"));
+	}
+
+	@Test
+	void process_whenContactAlreadyExistsAndLongSenderAndSubject_truncatesTheSubjectToFitTheFieldLimit() {
+		final var sender = "s".repeat(255);
+		final var workItem = TeliaAceWorkItemEntity.create()
+			.withId("id-1")
+			.withErrandId(ERRAND_ID)
+			.withFromAddress(sender)
+			.withSubject("a".repeat(255));
+		errandExists();
+		when(contactRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.of(contact()));
+
+		worker.process(workItem);
+
+		verify(teliaAceClientMock).updateContactData(any(), updateRequestCaptor.capture());
+		final var text = updateRequestCaptor.getValue().customKeys().get("workItem");
+		assertThat(text)
+			.hasSize(512)
+			.startsWith("Nytt meddelande från " + sender + ": aaa")
+			.endsWith("aaa. Öppna ärendet i Draken");
 	}
 
 	@Test
