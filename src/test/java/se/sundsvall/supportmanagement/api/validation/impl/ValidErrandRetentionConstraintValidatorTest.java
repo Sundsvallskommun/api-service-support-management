@@ -33,7 +33,7 @@ class ValidErrandRetentionConstraintValidatorTest {
 	private final ValidErrandRetentionConstraintValidator validator = validator("P2Y");
 
 	private static ValidErrandRetentionConstraintValidator validator(final String minimumAge) {
-		return new ValidErrandRetentionConstraintValidator(new ErrandPurgeProperties(Period.parse(minimumAge), 250, 1000, Duration.ofMinutes(1)));
+		return new ValidErrandRetentionConstraintValidator(new ErrandPurgeProperties(Period.parse(minimumAge), 250, Duration.ofHours(3), Duration.ofMinutes(1)));
 	}
 
 	private static int daysOf(final Period period) {
@@ -62,7 +62,7 @@ class ValidErrandRetentionConstraintValidatorTest {
 		assertThat(validator.isValid(daysOf(Period.ofYears(2)) - 1, constraintValidatorContextMock)).isFalse();
 
 		verify(constraintValidatorContextMock).disableDefaultConstraintViolation();
-		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least P2Y");
+		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least %d days (P2Y)".formatted(daysOf(Period.ofYears(2))));
 		verify(constraintViolationBuilderMock).addConstraintViolation();
 	}
 
@@ -76,7 +76,7 @@ class ValidErrandRetentionConstraintValidatorTest {
 
 		assertThat(noFloor.isValid(retentionInDays, constraintValidatorContextMock)).isFalse();
 
-		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least P0D");
+		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least 1 days (P0D)");
 		verify(constraintViolationBuilderMock).addConstraintViolation();
 	}
 
@@ -87,7 +87,7 @@ class ValidErrandRetentionConstraintValidatorTest {
 
 		assertThat(sixMonths.isValid(30, constraintValidatorContextMock)).isFalse();
 
-		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least P6M");
+		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least %d days (P6M)".formatted(daysOf(Period.ofMonths(6))));
 	}
 
 	@Test

@@ -23,11 +23,6 @@ public interface JobRepository extends JpaRepository<JobEntity, String>, JpaSpec
 	Optional<JobEntity> findByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
 
 	/**
-	 * A job of one kind within a namespace and municipality. An id belonging to a job of another kind finds nothing.
-	 */
-	Optional<JobEntity> findByIdAndNamespaceAndMunicipalityIdAndType(String id, String namespace, String municipalityId, JobType type);
-
-	/**
 	 * Whether a job of any kind is in one of the statuses within the namespace - for a caller whose own work can race
 	 * against a job of any kind there, not just another of its own.
 	 */

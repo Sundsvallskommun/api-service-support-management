@@ -27,12 +27,12 @@ VALUES ('2281', 'aaaa1111-0000-0000-0000-000000000001', 'ASSIGNED_GROUP_ID-1', '
         '2025-06-01 12:00:00.000', '2025-06-01 12:00:00.000', 'PU-23020004', false, 'STATUS-2', null,
         '2025-06-01 12:00:00.000');
 
--- The cutoff itself, and the columns an errand is dated by.
+-- The cutoff itself, and the column an errand is dated by.
 --
 -- A run reaches what was last touched *before* the cutoff, so the two errands either side of it are one millisecond
--- apart and only one of them is reached. The three after that carry the fallback: an errand is dated by touched, or by
--- modified where there is no touched, or by created where there is neither - and one that carries none of them cannot
--- be shown to be old enough, so it is left where it is however long it has been there.
+-- apart and only one of them is reached. The two after that are past the cutoff as well, and are what a run capped at
+-- five leaves to the next. An errand is dated by touched alone, which every insert and update sets: the last one, never
+-- touched, cannot be shown to be old enough however old its other dates are, so it is left where it is.
 INSERT INTO errand(municipality_id, id, namespace, priority, status, title, type, created, modified, errand_number,
                    business_related, touched)
 VALUES ('2281', 'aaaa1111-0000-0000-0000-000000000005', 'PURGE-NAMESPACE', 'LOW', 'STATUS-1',
@@ -42,13 +42,13 @@ VALUES ('2281', 'aaaa1111-0000-0000-0000-000000000005', 'PURGE-NAMESPACE', 'LOW'
         'Exactly at the cutoff', 'TYPE-1', '2023-01-01 00:00:00.000', '2023-01-01 00:00:00.000',
         'PU-23020006', false, '2023-01-01 00:00:00.000'),
        ('2281', 'aaaa1111-0000-0000-0000-000000000007', 'PURGE-NAMESPACE', 'LOW', 'STATUS-1',
-        'Never touched, dated by modified', 'TYPE-1', '2026-06-01 12:00:00.000', '2020-05-01 12:00:00.000',
-        'PU-23020007', false, null),
+        'Left to the next run', 'TYPE-1', '2020-05-01 12:00:00.000', '2020-05-01 12:00:00.000',
+        'PU-23020007', false, '2020-05-01 12:00:00.000'),
        ('2281', 'aaaa1111-0000-0000-0000-000000000008', 'PURGE-NAMESPACE', 'LOW', 'STATUS-1',
-        'Never touched or modified, dated by created', 'TYPE-1', '2020-05-01 12:00:00.000', null,
-        'PU-23020008', false, null),
+        'Left to the next run', 'TYPE-1', '2020-06-01 12:00:00.000', null,
+        'PU-23020008', false, '2020-06-01 12:00:00.000'),
        ('2281', 'aaaa1111-0000-0000-0000-000000000009', 'PURGE-NAMESPACE', 'LOW', 'STATUS-1',
-        'Carrying no date at all', 'TYPE-1', null, null, 'PU-23020009', false, null);
+        'Never touched', 'TYPE-1', '2020-05-01 12:00:00.000', '2020-05-01 12:00:00.000', 'PU-23020009', false, null);
 
 -- Two blobs, held the two ways the service holds them. 101 belongs to an attachment somebody added to the errand and
 -- to nothing else. 102 is shared: a communication arrived carrying it, and the copy of that attachment kept on the

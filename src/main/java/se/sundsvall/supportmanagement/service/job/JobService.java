@@ -34,7 +34,6 @@ import static se.sundsvall.supportmanagement.integration.db.specification.JobSpe
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.COMPLETED;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.FAILED;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.RUNNING;
-import static se.sundsvall.supportmanagement.model.enums.JobStatus.STOPPED;
 
 @Service
 public class JobService {
@@ -176,9 +175,9 @@ public class JobService {
 	}
 
 	/**
-	 * Guarded the same way {@link #complete(String)} and {@link #fail} are, and for the same reason: a job {@link #stop}
-	 * reached while it was still {@code PENDING} - between {@link #launch} creating the row and the executor thread
-	 * actually picking the run up - must stay stopped rather than being woken back into {@code RUNNING} once this call
+	 * Guarded the same way {@link #complete(String)} and {@link #fail} are, and for the same reason: a job that reached a
+	 * state it cannot leave while it was still {@code PENDING} - between {@link #launch} creating the row and the executor
+	 * thread actually picking the run up - must keep it rather than being woken back into {@code RUNNING} once this call
 	 * finally lands.
 	 */
 	@Transactional(propagation = REQUIRES_NEW)
@@ -226,9 +225,9 @@ public class JobService {
 	}
 
 	/**
-	 * A job that has already reached a state it cannot leave keeps it, same as {@link #stop} - a completion arriving
-	 * late, after something else already stopped or failed this job (a caller's own {@link #stop}, or a lease
-	 * {@code stealStaleLease}/{@code failStaleJobs} reclaimed out from under a run that was only slow), must not
+	 * A job that has already reached a state it cannot leave keeps it - a completion arriving late, after something else
+	 * already failed this job (a lease {@code stealStaleLease}/{@code failStaleJobs} reclaimed out from under a run that
+	 * was only slow), must not
 	 * rewrite that outcome. The run behind it is expected to notice the same way and stop itself; this is what keeps
 	 * the noticing from mattering were it to lose that race.
 	 */
@@ -262,39 +261,13 @@ public class JobService {
 	}
 
 	/**
-	 * Asks a job to stop. It is marked as stopped straight away, and the work itself ends once it notices, whichever
-	 * instance is carrying it out.
-	 * <p>
-	 * The job is looked up by its kind as well, so an id that belongs to another kind of job is answered as not found.
-	 *
-	 * @param  namespace      namespace the job belongs to.
-	 * @param  municipalityId id of the municipality the job belongs to.
-	 * @param  jobId          id of the job to stop.
-	 * @param  type           the kind of job the caller is stopping.
-	 * @return                the job as it stands once asked to stop.
-	 */
-	@Transactional
-	public JobResponse stop(final String namespace, final String municipalityId, final String jobId, final JobType type) {
-		final var job = findOrThrow(namespace, municipalityId, jobId, type);
-
-		// A job that has already reached a state it cannot leave keeps it, so that a late stop does not rewrite the
-		// outcome of a job that was already done.
-		if (ACTIVE_STATUSES.contains(job.getStatus())) {
-			job.setStatus(STOPPED);
-			jobRepository.save(job);
-		}
-
-		return toJobResponse(job);
-	}
-
-	/**
 	 * The state a job is in, for work that needs to know whether it is still wanted. Empty for a job that is not there.
 	 * <p>
 	 * {@code REQUIRES_NEW} rather than the default propagation: a caller whose own work runs inside one long
 	 * transaction - {@code LabelRestructureRunner}, since the atomicity redesign - would otherwise have this call join that
-	 * same transaction and reuse its snapshot, under MySQL's default {@code REPEATABLE READ}. A stop or a lease steal
-	 * committed by some other request after that long transaction began would then never become visible to it, no
-	 * matter how often this is asked, which defeats the stop check entirely. A fresh transaction here always reads the
+	 * same transaction and reuse its snapshot, under MySQL's default {@code REPEATABLE READ}. A lease steal or a sweep
+	 * of stale jobs committed by some other request after that long transaction began would then never become visible
+	 * to it, no matter how often this is asked, which defeats the check entirely. A fresh transaction here always reads the
 	 * latest committed state instead. Harmless for a caller with no transaction of its own already open, such as
 	 * {@code ErrandPurgeRunner}.
 	 */
@@ -305,8 +278,8 @@ public class JobService {
 
 	/**
 	 * Guarded the same way {@link #complete(String)} is, and for the same reason: a run's own failure, caught late,
-	 * must not overwrite an outcome something else already reached first - a caller's own {@link #stop}, or a lease
-	 * reclaimed out from under this run by {@code stealStaleLease}/{@code failStaleJobs}.
+	 * must not overwrite an outcome something else already reached first - a lease reclaimed out from under this run by
+	 * {@code stealStaleLease}/{@code failStaleJobs}.
 	 */
 	@Transactional(propagation = REQUIRES_NEW)
 	public void fail(final String jobId, final String message) {
@@ -418,11 +391,6 @@ public class JobService {
 
 	private JobEntity findOrThrow(final String namespace, final String municipalityId, final String jobId) {
 		return jobRepository.findByIdAndNamespaceAndMunicipalityId(jobId, namespace, municipalityId)
-			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, JOB_NOT_FOUND.formatted(jobId, namespace, municipalityId)));
-	}
-
-	private JobEntity findOrThrow(final String namespace, final String municipalityId, final String jobId, final JobType type) {
-		return jobRepository.findByIdAndNamespaceAndMunicipalityIdAndType(jobId, namespace, municipalityId, type)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, JOB_NOT_FOUND.formatted(jobId, namespace, municipalityId)));
 	}
 

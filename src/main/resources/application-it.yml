@@ -65,6 +65,8 @@ scheduler:
     cron: "-"
   errand-purge:
     cron: "-"
+    # The tests call the scheduled method directly, which takes the lock too, and the lock is not cleared between them
+    shedlock-lock-at-least-for: PT0S
   telia-ace-work-item:
     cron: "-"
     # The default is off; apptests that exercise the feature (EmailReaderTeliaAceNotificationIT,
@@ -74,8 +76,6 @@ errand:
   purge:
     # Small enough that a run over the purge test data walks several batches, which is what moves the cursor
     batch-size: 2
-    # Below the seven errands of the purge test data past their retention, so that a run leaves some to the next
-    max-errands-per-namespace: 5
 process-engine:
   direct-run:
     # Off, since a direct run calls pw-alkt on a thread of its own after every publication, and would reach WireMock

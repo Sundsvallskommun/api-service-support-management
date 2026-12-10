@@ -27,6 +27,7 @@ public class ErrandPurgeScheduler {
 		cron = "${scheduler.errand-purge.cron}",
 		name = "${scheduler.errand-purge.name}",
 		lockAtMostFor = "${scheduler.errand-purge.shedlock-lock-at-most-for}",
+		lockAtLeastFor = "${scheduler.errand-purge.shedlock-lock-at-least-for}",
 		maximumExecutionTime = "${scheduler.errand-purge.maximum-execution-time}")
 	public void purgeErrands() {
 		// A namespace whose purge did not complete keeps its errands until a later run gets through, so it is reported

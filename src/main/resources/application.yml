@@ -93,9 +93,13 @@ scheduler:
     name: purge_errands
     # Nightly, after the soft deleted errands are deleted. How long errands are kept is set per namespace, as
     # errandRetentionInDays in its configuration, and a namespace that sets none keeps them. Each namespace is purged as
-    # a job of its own, capped at errand.purge.max-errands-per-namespace errands a night
+    # a job of its own. Errands are started for no longer than errand.purge.time-budget a night, well within the maximum
+    # execution time, and what remains is left to the nights that follow
     cron: 0 0 4 * * *
     shedlock-lock-at-most-for: PT5H
+    # Held for at least an hour, so that a pod whose trigger fires late cannot run the purge a second time the same
+    # night once a quick run has let go of the lock
+    shedlock-lock-at-least-for: PT1H
     maximum-execution-time: PT4H
   telia-ace-work-item:
     name: deliver_telia_ace_work_items
@@ -109,7 +113,7 @@ errand:
   purge:
     minimum-age: P2Y
     batch-size: 250
-    max-errands-per-namespace: 1000
+    time-budget: PT3H
     progress-interval: PT1M
 process-engine:
   # Settings for the process engine errand events are published to. Documented in ProcessEngineProperties, which is where
@@ -320,6 +324,13 @@ spring:
     multipart:
       max-file-size: 50MB
       max-request-size: -1
+  task:
+    scheduling:
+      pool:
+        # Every scheduled job runs on this pool, and the search reindex, the deletion of soft deleted errands and the errand
+        # purge each hold a thread for hours a night. One thread each for those three, and one for the jobs that run every
+        # minute, so that those do not wait for the nightly ones to finish
+        size: 4
 turkraft:
   springfilter:
     offsetdatetimeformatter:

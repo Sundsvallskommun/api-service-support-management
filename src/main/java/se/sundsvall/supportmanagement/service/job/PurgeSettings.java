@@ -5,8 +5,8 @@ import java.time.OffsetDateTime;
 /**
  * What a purge run is to do, settled from the retention of its namespace when the run is started.
  *
- * @param olderThan  errands last touched before this point in time are the ones the run removes.
- * @param maxErrands highest number of errands the run may handle, or null for a run without a limit.
+ * @param olderThan      errands last touched before this point in time are the ones the run removes.
+ * @param stopStartingAt point in time from which the run starts no further errands, leaving them to the next run.
  */
-public record PurgeSettings(OffsetDateTime olderThan, Integer maxErrands) {
+public record PurgeSettings(OffsetDateTime olderThan, OffsetDateTime stopStartingAt) {
 }

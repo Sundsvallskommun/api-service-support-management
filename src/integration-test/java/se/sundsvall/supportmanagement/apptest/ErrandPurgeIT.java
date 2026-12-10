@@ -43,14 +43,11 @@ import static se.sundsvall.supportmanagement.model.enums.JobStatus.FAILED;
  * every job has ended by the time the call returns.
  * <p>
  * The errands walked are the ones in PURGE-NAMESPACE, which exist for these tests alone. The retention the tests give
- * the
- * namespace puts its cutoff on 2023-01-01, at the time of day the test runs. Seven of the nine errands are older than
- * that and two are not: one touched in 2025 and one carrying no date at all. A run handles no more than five errands
- * per
- * namespace (errand.purge.max-errands-per-namespace in application-it.yml), so the first run reaches the first five in
- * id order and leaves the last two to the next. The errands of every other namespace in the shared test data - several
- * of
- * them older still - set no retention and are to be left where they are.
+ * the namespace puts its cutoff on 2023-01-01, at the time of day the test runs. Seven of the nine errands were last
+ * touched before that and two were not: one touched in 2025 and one never touched at all. The errands of every other
+ * namespace in the shared test data - several of them older still - set no retention and are to be left where they
+ * are. How a run that runs out of time leaves the rest to the next is shown by the unit tests of the runner and the
+ * worker, since a test here cannot run out of time at a point of its choosing.
  */
 @WireMockAppTestSuite(files = "classpath:/ErrandPurgeIT/", classes = Application.class)
 @Sql({
@@ -76,27 +73,24 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 	// Last touched before the cutoff, in the order a run reaches them. The first of them is the one carrying an
 	// attachment, a stakeholder, a notification, revisions, a communication, a conversation, and an investigation and a
-	// decision with parameters. The first five are reached by the first run, the last two by the next.
+	// decision with parameters.
 	private static final String FIRST_ERRAND_REACHED = "aaaa1111-0000-0000-0000-000000000001";
-	private static final List<String> ERRANDS_REACHED_BY_THE_FIRST_RUN = List.of(
+	private static final List<String> ERRANDS_PAST_THE_RETENTION = List.of(
 		FIRST_ERRAND_REACHED,
 		"aaaa1111-0000-0000-0000-000000000002",
 		"aaaa1111-0000-0000-0000-000000000003",
 		"aaaa1111-0000-0000-0000-000000000005",
-		"aaaa1111-0000-0000-0000-000000000006");
-	private static final String ERRAND_DATED_BY_MODIFIED = "aaaa1111-0000-0000-0000-000000000007";
-	private static final String ERRAND_DATED_BY_CREATED = "aaaa1111-0000-0000-0000-000000000008";
-	private static final List<String> ERRANDS_LEFT_TO_THE_NEXT_RUN = List.of(
-		ERRAND_DATED_BY_MODIFIED,
-		ERRAND_DATED_BY_CREATED);
+		"aaaa1111-0000-0000-0000-000000000006",
+		"aaaa1111-0000-0000-0000-000000000007",
+		"aaaa1111-0000-0000-0000-000000000008");
 
-	// Not reached however often a run is made: one touched after the cutoff and carrying a note, and one carrying no date
-	// at all and therefore nothing to show it is old enough
+	// Not reached however often a run is made: one touched after the cutoff and carrying a note, and one never touched,
+	// which an errand is dated by alone, and therefore with nothing to show it is old enough
 	private static final String ERRAND_TOUCHED_AFTER_THE_CUTOFF = "aaaa1111-0000-0000-0000-000000000004";
-	private static final String ERRAND_WITH_NO_DATE = "aaaa1111-0000-0000-0000-000000000009";
+	private static final String ERRAND_NEVER_TOUCHED = "aaaa1111-0000-0000-0000-000000000009";
 	private static final List<String> ERRANDS_SPARED_BY_THE_CUTOFF = List.of(
 		ERRAND_TOUCHED_AFTER_THE_CUTOFF,
-		ERRAND_WITH_NO_DATE);
+		ERRAND_NEVER_TOUCHED);
 
 	// Older than the cutoff, but in namespaces that set no retention
 	private static final List<String> ERRANDS_OUTSIDE_THE_NAMESPACE = List.of(
@@ -159,13 +153,12 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 		assertThat(purgeJobs()).singleElement().satisfies(job -> {
 			assertThat(job.getStatus()).isEqualTo(COMPLETED);
-			assertThat(job.getTotal()).isEqualTo(5);
-			assertThat(job.getProcessed()).isEqualTo(5);
-			assertThat(job.getMessage()).isEqualTo("Removed 5 of 5 errands reached, 0 could not be removed");
+			assertThat(job.getTotal()).isEqualTo(7);
+			assertThat(job.getProcessed()).isEqualTo(7);
+			assertThat(job.getMessage()).isEqualTo("Removed 7 of 7 errands reached, 0 could not be removed");
 		});
 
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED_BY_THE_FIRST_RUN)).isEmpty();
-		assertThat(errandsRepository.findAllById(ERRANDS_LEFT_TO_THE_NEXT_RUN)).hasSize(2);
+		assertThat(errandsRepository.findAllById(ERRANDS_PAST_THE_RETENTION)).isEmpty();
 		assertThat(errandsRepository.findAllById(ERRANDS_SPARED_BY_THE_CUTOFF)).hasSize(2);
 		assertThat(errandsRepository.findAllById(ERRANDS_OUTSIDE_THE_NAMESPACE)).hasSize(5);
 
@@ -187,15 +180,15 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 		// What the errands reached into out in the neighbouring services is gone too: notes are asked for once per
 		// errand, and the one conversation takes its relation and its counterpart in MessageExchange with it
-		wiremock.verify(5, getRequestedFor(urlPathMatching("/api-notes/2281/notes")));
+		wiremock.verify(7, getRequestedFor(urlPathMatching("/api-notes/2281/notes")));
 		wiremock.verify(1, deleteRequestedFor(urlPathMatching("/api-relation/2281/relations/PURGE-RELATION-[0-9]")));
 		wiremock.verify(1, deleteRequestedFor(urlPathMatching("/api-messageexchange/2281/draken/conversations/[0-9a-f-]+")));
 		verifyStubs();
 	}
 
 	@Test
-	@DisplayName("Verification that what a run leaves past the cap of a namespace is removed by the run after, so that a backlog is worked off over several nights")
-	void test02_whatIsPastTheCapIsLeftToTheNextRun() {
+	@DisplayName("Verification that a run finding nothing past the retention of a namespace leaves no job behind, so that the job table is not filled with a job a night for every namespace")
+	void test02_runWithNothingLeftToPurgeLeavesNoJob() {
 		setupCall();
 
 		configurePurgeNamespace(RETENTION_IN_DAYS, false);
@@ -205,13 +198,8 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 		assertThat(purgeJobs())
 			.extracting(JobEntity::getStatus, JobEntity::getMessage)
-			.containsExactlyInAnyOrder(
-				tuple(COMPLETED, "Removed 5 of 5 errands reached, 0 could not be removed"),
-				tuple(COMPLETED, "Removed 2 of 2 errands reached, 0 could not be removed"));
+			.containsExactly(tuple(COMPLETED, "Removed 7 of 7 errands reached, 0 could not be removed"));
 
-		// An errand is dated by touched, then modified, then created
-		assertThat(errandsRepository.existsById(ERRAND_DATED_BY_MODIFIED)).isFalse();
-		assertThat(errandsRepository.existsById(ERRAND_DATED_BY_CREATED)).isFalse();
 		assertThat(errandsRepository.findAllById(ERRANDS_SPARED_BY_THE_CUTOFF)).hasSize(2);
 		assertThat(errandsRepository.findAllById(ERRANDS_OUTSIDE_THE_NAMESPACE)).hasSize(5);
 		verifyStubs();
@@ -225,8 +213,7 @@ class ErrandPurgeIT extends AbstractAppTest {
 		errandPurgeScheduler.purgeErrands();
 
 		assertThat(purgeJobs()).isEmpty();
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED_BY_THE_FIRST_RUN)).hasSize(5);
-		assertThat(errandsRepository.findAllById(ERRANDS_LEFT_TO_THE_NEXT_RUN)).hasSize(2);
+		assertThat(errandsRepository.findAllById(ERRANDS_PAST_THE_RETENTION)).hasSize(7);
 		assertThat(errandsRepository.findAllById(ERRANDS_OUTSIDE_THE_NAMESPACE)).hasSize(5);
 	}
 
@@ -250,7 +237,7 @@ class ErrandPurgeIT extends AbstractAppTest {
 		errandPurgeScheduler.purgeErrands();
 
 		assertThat(purgeJobs()).singleElement().extracting(JobEntity::getStatus).isEqualTo(JobStatus.RUNNING);
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED_BY_THE_FIRST_RUN)).hasSize(5);
+		assertThat(errandsRepository.findAllById(ERRANDS_PAST_THE_RETENTION)).hasSize(7);
 
 		final var health = healthContributor.getOrCreateIndicator(JOB_NAME).health();
 
@@ -270,9 +257,9 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 		assertThat(purgeJobs()).singleElement().satisfies(job -> {
 			assertThat(job.getStatus()).isEqualTo(COMPLETED);
-			assertThat(job.getMessage()).isEqualTo("Removed 5 of 5 errands reached, 0 could not be removed");
+			assertThat(job.getMessage()).isEqualTo("Removed 7 of 7 errands reached, 0 could not be removed");
 		});
-		assertThat(errandsRepository.findAllById(ERRANDS_REACHED_BY_THE_FIRST_RUN)).isEmpty();
+		assertThat(errandsRepository.findAllById(ERRANDS_PAST_THE_RETENTION)).isEmpty();
 		verifyStubs();
 	}
 
@@ -331,7 +318,7 @@ class ErrandPurgeIT extends AbstractAppTest {
 
 		assertThat(purgeJobs()).singleElement().extracting(JobEntity::getStatus).isEqualTo(COMPLETED);
 		assertThat(outboxRepository.findAll())
-			.hasSize(5)
+			.hasSize(7)
 			.allSatisfy(row -> {
 				assertThat(row.getNamespace()).isEqualTo(NAMESPACE);
 				assertThat(row.getProcessService()).isEqualTo("pw-alkt");
@@ -342,7 +329,7 @@ class ErrandPurgeIT extends AbstractAppTest {
 				assertThat(row.getDeliveredAt()).isNull();
 			})
 			.extracting(row -> row.getErrandId())
-			.containsExactlyInAnyOrderElementsOf(ERRANDS_REACHED_BY_THE_FIRST_RUN);
+			.containsExactlyInAnyOrderElementsOf(ERRANDS_PAST_THE_RETENTION);
 		verifyStubs();
 	}
 
@@ -365,7 +352,7 @@ class ErrandPurgeIT extends AbstractAppTest {
 		assertThat(purgeJobs()).singleElement().extracting(JobEntity::getStatus).isEqualTo(COMPLETED);
 		assertThat(errandsRepository.existsById(FIRST_ERRAND_REACHED)).isFalse();
 		assertThat(outboxRepository.findAll())
-			.hasSize(4)
+			.hasSize(6)
 			.noneSatisfy(row -> assertThat(row.getErrandId()).isEqualTo(FIRST_ERRAND_REACHED));
 		verifyStubs();
 	}

@@ -42,7 +42,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.COMPLETED;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.FAILED;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.PENDING;
@@ -446,46 +445,6 @@ class JobServiceTest {
 		jobService.complete(JOB_ID, "Removed 248 of 250 errands reached, 2 could not be removed");
 
 		assertThat(entity.getStatus()).isEqualTo(alreadyEnded);
-		verify(jobRepositoryMock, never()).save(any());
-	}
-
-	@Test
-	@DisplayName("Verification that a job under way is marked as stopped, which is what the work itself reads to know it is no longer wanted")
-	void stop() {
-		final var entity = jobEntity(RUNNING);
-		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityIdAndType(JOB_ID, NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL)).thenReturn(Optional.of(entity));
-
-		final var response = jobService.stop(NAMESPACE, MUNICIPALITY_ID, JOB_ID, MOVE_LABEL);
-
-		assertThat(response.getStatus()).isEqualTo(STOPPED);
-		assertThat(entity.getStatus()).isEqualTo(STOPPED);
-		verify(jobRepositoryMock).save(entity);
-	}
-
-	@Test
-	@DisplayName("Verification that a job which has already ended keeps the outcome it reached, rather than having it rewritten by a late stop")
-	void stopJobThatHasAlreadyEnded() {
-		final var entity = jobEntity(COMPLETED);
-		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityIdAndType(JOB_ID, NAMESPACE, MUNICIPALITY_ID, MOVE_LABEL)).thenReturn(Optional.of(entity));
-
-		final var response = jobService.stop(NAMESPACE, MUNICIPALITY_ID, JOB_ID, MOVE_LABEL);
-
-		assertThat(response.getStatus()).isEqualTo(COMPLETED);
-		verify(jobRepositoryMock, never()).save(any());
-	}
-
-	@Test
-	@DisplayName("Verification that a job of another kind is not reached by a stop asking for this one, so that work sharing the table is not halted through a resource it does not belong to")
-	void stopJobOfAnotherType() {
-		when(jobRepositoryMock.findByIdAndNamespaceAndMunicipalityIdAndType(JOB_ID, NAMESPACE, MUNICIPALITY_ID, ERRAND_PURGE)).thenReturn(Optional.empty());
-
-		assertThatThrownBy(() -> jobService.stop(NAMESPACE, MUNICIPALITY_ID, JOB_ID, ERRAND_PURGE))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessageContaining(JOB_ID)
-			.hasMessageContaining(NAMESPACE)
-			.hasMessageContaining(MUNICIPALITY_ID);
-
 		verify(jobRepositoryMock, never()).save(any());
 	}
 

@@ -9,7 +9,7 @@ import static java.util.Objects.isNull;
 
 public class ValidErrandRetentionConstraintValidator implements ConstraintValidator<ValidErrandRetention, Integer> {
 
-	private static final String CUSTOM_ERROR_MESSAGE_TEMPLATE = "must be at least %s";
+	private static final String CUSTOM_ERROR_MESSAGE_TEMPLATE = "must be at least %d days (%s)";
 
 	private final ErrandPurgeProperties properties;
 
@@ -24,7 +24,7 @@ public class ValidErrandRetentionConstraintValidator implements ConstraintValida
 		}
 
 		if (!properties.permitsRetentionInDays(retentionInDays)) {
-			useCustomMessageForValidation(context, CUSTOM_ERROR_MESSAGE_TEMPLATE.formatted(properties.minimumAge()));
+			useCustomMessageForValidation(context, CUSTOM_ERROR_MESSAGE_TEMPLATE.formatted(properties.minimumRetentionInDays(), properties.minimumAge()));
 			return false;
 		}
 

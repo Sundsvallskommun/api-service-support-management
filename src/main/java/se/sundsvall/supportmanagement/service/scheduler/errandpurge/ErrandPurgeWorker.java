@@ -1,9 +1,11 @@
 package se.sundsvall.supportmanagement.service.scheduler.errandpurge;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.task.AsyncTaskExecutor;
@@ -38,11 +40,12 @@ import static se.sundsvall.supportmanagement.model.enums.JobType.ERRAND_PURGE;
  * {@link ErrandPurgeProperties#minimumAge()} is not acted on, even where it was stored before the floor was raised.
  * <p>
  * Each namespace is purged as a job of its own, carried out on the thread of the scheduled run, one namespace after the
- * other. A run handles no more than {@link ErrandPurgeProperties#maxErrandsPerNamespace()} errands in each namespace
- * and
- * leaves the rest to the runs that follow.
+ * other. A run starts errands for no longer than {@link ErrandPurgeProperties#timeBudget()}, shared by every namespace,
+ * and leaves the rest to the runs that follow: the errands of the namespace it is on, and the namespaces it did not
+ * reach.
  * <p>
- * A namespace whose purge does not complete is logged and passed, and is named in what the run returns.
+ * A namespace whose purge does not complete, or completes with errands it could not remove, is logged and passed, and
+ * is named in what the run returns.
  */
 @Component
 public class ErrandPurgeWorker {
@@ -55,7 +58,8 @@ public class ErrandPurgeWorker {
 	static final String COULD_NOT_START = "Purge could not be started: %s";
 	static final String ALREADY_RUNNING = "a purge is already running";
 	static final String NOT_COMPLETED = "ended as %s: %s";
-	static final String BELOW_MINIMUM_AGE = "a retention of %d days is shorter than the minimum age of %s";
+	static final String COULD_NOT_REMOVE = "errands that could not be removed: %d";
+	static final String BELOW_MINIMUM_AGE = "a retention of %d days is shorter than the minimum of %d days (%s)";
 
 	private static final String FAILED_ACCOUNT = "Purging errands did not complete in namespace %s";
 	private static final String NAMESPACE_IN_ACCOUNT = "%s for municipality %s (%s)";
@@ -64,7 +68,6 @@ public class ErrandPurgeWorker {
 	private final ErrandPurgeRunner runner;
 	private final JobService jobService;
 	private final ErrandPurgeProperties properties;
-	private final int maxErrandsPerNamespace;
 	private final Duration jobStaleAfter;
 
 	public ErrandPurgeWorker(
@@ -78,7 +81,6 @@ public class ErrandPurgeWorker {
 		this.runner = runner;
 		this.jobService = jobService;
 		this.properties = properties;
-		this.maxErrandsPerNamespace = properties.maxErrandsPerNamespace();
 		this.jobStaleAfter = jobProperties.staleAfter();
 	}
 
@@ -90,12 +92,13 @@ public class ErrandPurgeWorker {
 	 */
 	public Optional<String> purgeErrands(final String startedBy) {
 		final var failed = new ArrayList<String>();
+		final var stopStartingAt = now(systemDefault()).plus(properties.timeBudget());
 
 		// Read from the repository rather than through NamespaceConfigService, whose cache of every configuration is not
 		// cleared when one of them changes, so that a run sees what is configured when it starts
 		for (final var config : namespaceConfigRepository.findAll()) {
 			retentionInDaysOf(config)
-				.flatMap(retentionInDays -> purge(config.getNamespace(), config.getMunicipalityId(), retentionInDays, startedBy))
+				.flatMap(retentionInDays -> purge(config.getNamespace(), config.getMunicipalityId(), retentionInDays, startedBy, stopStartingAt))
 				.ifPresent(reason -> failed.add(NAMESPACE_IN_ACCOUNT.formatted(config.getNamespace(), config.getMunicipalityId(), reason)));
 		}
 
@@ -113,18 +116,24 @@ public class ErrandPurgeWorker {
 	 *
 	 * @return why the purge did not complete, or empty when it did or there was nothing to purge
 	 */
-	private Optional<String> purge(final String namespace, final String municipalityId, final int retentionInDays, final String startedBy) {
+	private Optional<String> purge(final String namespace, final String municipalityId, final int retentionInDays, final String startedBy, final OffsetDateTime stopStartingAt) {
 		// The floor is checked when the retention is set, and again here, so that a retention stored before the floor was
 		// raised, or written past the API, cannot empty a namespace
 		if (!properties.permitsRetentionInDays(retentionInDays)) {
-			final var reason = BELOW_MINIMUM_AGE.formatted(retentionInDays, properties.minimumAge());
+			final var reason = BELOW_MINIMUM_AGE.formatted(retentionInDays, properties.minimumRetentionInDays(), properties.minimumAge());
 			LOG.warn("Purge of namespace {} for municipality {} was passed: {}", sanitizeForLogging(namespace), sanitizeForLogging(municipalityId), reason);
 			return Optional.of(reason);
 		}
 
+		// Not a failure: the namespace is purged on a night with time to spare
+		if (!now(systemDefault()).isBefore(stopStartingAt)) {
+			LOG.info("Purge of namespace {} for municipality {} was left to the next run, as the time budget ran out", sanitizeForLogging(namespace), sanitizeForLogging(municipalityId));
+			return Optional.empty();
+		}
+
 		try {
-			final var settings = new PurgeSettings(now(systemDefault()).minusDays(retentionInDays), maxErrandsPerNamespace);
-			final var total = Math.min(maxErrandsPerNamespace, runner.countErrandsToPurge(namespace, municipalityId, settings.olderThan()));
+			final var settings = new PurgeSettings(now(systemDefault()).minusDays(retentionInDays), stopStartingAt);
+			final var total = runner.countErrandsToPurge(namespace, municipalityId, settings.olderThan());
 
 			// A namespace with nothing past its retention is left without a job, so that the job table is not filled with a
 			// job a night for every namespace that has nothing to do
@@ -140,17 +149,22 @@ public class ErrandPurgeWorker {
 				return Optional.of(ALREADY_RUNNING);
 			}
 
+			final var failures = new AtomicInteger();
 			final var job = jobService.launch(new JobSpec(namespace, municipalityId, ERRAND_PURGE, total, null), ON_THIS_THREAD,
-				jobId -> new PurgeRun(jobId, namespace, municipalityId, startedBy, settings),
+				jobId -> new PurgeRun(jobId, namespace, municipalityId, startedBy, settings, failures),
 				runner::run,
 				COULD_NOT_START);
 
-			if (job.getStatus() == COMPLETED) {
-				return Optional.empty();
+			if (job.getStatus() != COMPLETED) {
+				LOG.error("Purge of namespace {} for municipality {} did not complete, going on with the rest: {}", sanitizeForLogging(namespace), sanitizeForLogging(municipalityId), job.getMessage());
+				return Optional.of(NOT_COMPLETED.formatted(job.getStatus(), job.getMessage()));
 			}
 
-			LOG.error("Purge of namespace {} for municipality {} did not complete, going on with the rest: {}", sanitizeForLogging(namespace), sanitizeForLogging(municipalityId), job.getMessage());
-			return Optional.of(NOT_COMPLETED.formatted(job.getStatus(), job.getMessage()));
+			// The job completes even where errands could not be removed, and those are left in the namespace however many
+			// nights the run comes back to them, so they are reported as a namespace that did not complete is
+			return Optional.of(failures.get())
+				.filter(count -> count > 0)
+				.map(COULD_NOT_REMOVE::formatted);
 		} catch (final RuntimeException e) {
 			LOG.error("Purge of namespace {} for municipality {} could not be carried out, going on with the rest", sanitizeForLogging(namespace), sanitizeForLogging(municipalityId), e);
 			return Optional.of(ofNullable(e.getMessage()).orElseGet(() -> e.getClass().getName()));

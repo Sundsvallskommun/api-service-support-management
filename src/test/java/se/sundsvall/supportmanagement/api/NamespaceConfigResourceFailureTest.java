@@ -1,5 +1,6 @@
 package se.sundsvall.supportmanagement.api;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,8 @@ import se.sundsvall.supportmanagement.service.ErrandActionService;
 import se.sundsvall.supportmanagement.service.config.NamespaceConfigService;
 import se.sundsvall.supportmanagement.service.config.ValidationService;
 
+import static java.time.ZoneId.systemDefault;
+import static java.time.temporal.ChronoUnit.DAYS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -272,7 +275,7 @@ class NamespaceConfigResourceFailureTest {
 		assertThat(response.getStatus()).isEqualTo(BAD_REQUEST);
 		assertThat(response.getViolations())
 			.extracting(Violation::field, Violation::message)
-			.containsExactly(tuple("errandRetentionInDays", "must be at least P2Y"));
+			.containsExactly(tuple("errandRetentionInDays", "must be at least %d days (P2Y)".formatted(DAYS.between(LocalDate.now(systemDefault()).minusYears(2), LocalDate.now(systemDefault())))));
 
 		verifyNoInteractions(serviceMock);
 	}
