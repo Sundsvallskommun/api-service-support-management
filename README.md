@@ -508,6 +508,29 @@ a failure to send is retried on the next run. Sms costs money and is therefore o
 sms are not delivered on that channel. Links require `baseUrl` in the namespace config, and the sender name of an sms
 is set by `scheduler.notification-dispatch.sms.sender` (3–11 characters).
 
+### Errand Purge
+
+The `purge_errands` job (`scheduler.errand-purge.*`) runs every night at 04:00 and permanently deletes the errands that
+have been left untouched for longer than the retention of their namespace, soft deleted ones included. How long errands
+are kept is set per namespace as `errandRetentionInDays` in the namespace config. A namespace that sets none keeps its
+errands for good. An errand is dated by `touched`, which every insert and update sets, and one without it is never
+purged. Along with the errand go everything hanging off it, its revisions included, and what it
+reached into in neighbouring services: its notes, its conversations in MessageExchange and its relations. In a
+namespace running a process, the process is told of every errand removed.
+
+- **Bounds:** a retention shorter than `errand.purge.minimum-age` (`P2Y`, 730 or 731 days), or longer than 3650 days,
+  is answered with 400 when the namespace config is saved. A shorter retention that reaches the database some other
+  way is passed by the job and reported as failed.
+- **Time budget:** the job starts no new errands once `errand.purge.time-budget` (`PT3H`) has passed, counted from when
+  it starts and shared by every namespace. The rest, including namespaces it did not reach, is left to the next night,
+  so a backlog is worked off over several nights. Errands that cannot be removed are passed and do not hold up the rest.
+- **Access control:** a namespace under access control is purged as any other. Only those who may administer a
+  namespace can set its retention.
+- **Follow-up:** each namespace is purged as a job of its own, of type `ERRAND_PURGE`, read through
+  `GET /{municipalityId}/{namespace}/jobs`. A namespace whose purge did not complete, completed with errands it could
+  not remove, or was passed because a purge was already running, turns the health indicator `purge_errands`
+  `RESTRICTED`, with the namespaces and the reasons under `Reason`. The other namespaces are purged all the same.
+
 ### Additional Notes
 
 - **Application Profiles:**

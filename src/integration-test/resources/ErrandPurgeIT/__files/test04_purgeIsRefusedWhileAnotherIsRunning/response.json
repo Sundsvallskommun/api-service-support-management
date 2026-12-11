@@ -1,5 +1,0 @@
-{
-	"title": "Conflict",
-	"status": 409,
-	"detail": "A purge is already running for namespace 'PURGE-NAMESPACE' in municipality with id '2281'"
-}

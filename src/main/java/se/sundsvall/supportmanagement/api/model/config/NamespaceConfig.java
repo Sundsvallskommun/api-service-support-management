@@ -2,6 +2,7 @@ package se.sundsvall.supportmanagement.api.model.config;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 import se.sundsvall.supportmanagement.api.model.subscriber.NotificationChannelType;
+import se.sundsvall.supportmanagement.api.validation.ValidErrandRetention;
 import se.sundsvall.supportmanagement.model.enums.EventSubType;
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
@@ -43,6 +45,14 @@ public class NamespaceConfig {
 		description = "Days a soft deleted errand in this namespace is kept before it is deleted for good. Leaving it out keeps soft deleted errands until they are restored or deleted.",
 		examples = "90")
 	private Integer softDeletedRetentionInDays;
+
+	@Min(1)
+	@Max(3650)
+	@ValidErrandRetention
+	@Schema(
+		description = "Days an errand in this namespace is kept after it was last touched before it is purged for good by the nightly purge. Leaving it out purges nothing in the namespace. Must be at least as long as the minimum age the service is configured with (by default two years, which is 730 or 731 days depending on leap days), and at most ten years.",
+		examples = "1095")
+	private Integer errandRetentionInDays;
 
 	@Schema(description = "Timestamp when the configuration was created", examples = "2000-10-31T01:30:00.000+02:00", accessMode = READ_ONLY)
 	private OffsetDateTime created;
@@ -208,6 +218,19 @@ public class NamespaceConfig {
 
 	public NamespaceConfig withSoftDeletedRetentionInDays(final Integer softDeletedRetentionInDays) {
 		this.softDeletedRetentionInDays = softDeletedRetentionInDays;
+		return this;
+	}
+
+	public Integer getErrandRetentionInDays() {
+		return errandRetentionInDays;
+	}
+
+	public void setErrandRetentionInDays(final Integer errandRetentionInDays) {
+		this.errandRetentionInDays = errandRetentionInDays;
+	}
+
+	public NamespaceConfig withErrandRetentionInDays(final Integer errandRetentionInDays) {
+		this.errandRetentionInDays = errandRetentionInDays;
 		return this;
 	}
 
@@ -461,7 +484,7 @@ public class NamespaceConfig {
 	@Override
 	public int hashCode() {
 		return Objects.hash(accessControl, created, displayName,
-			limitedReadAccess, modified, municipalityId, namespace, notificationTTLInDays, softDeletedRetentionInDays, notifyReporter, processConsumer, processTriggers, reporterAccess, resourceAccessControl, singleDecisionPerErrand,
+			limitedReadAccess, modified, municipalityId, namespace, notificationTTLInDays, softDeletedRetentionInDays, errandRetentionInDays, notifyReporter, processConsumer, processTriggers, reporterAccess, resourceAccessControl, singleDecisionPerErrand,
 			excludeEventDescriptionsInEmail,
 			smsNotificationsEnabled, baseUrl,
 			reporterProfileId, newSubscriberChannels, roleFieldRestrictions, roleBasedMapping,
@@ -474,10 +497,11 @@ public class NamespaceConfig {
 		if (this == obj) { return true; }
 		if (!(obj instanceof final NamespaceConfig other)) { return false; }
 		return accessControl == other.accessControl && Objects.equals(created, other.created) && Objects.equals(displayName, other.displayName) && Objects.equals(modified, other.modified) && Objects.equals(municipalityId, other.municipalityId) && Objects
-			.equals(namespace, other.namespace) && Objects.equals(notificationTTLInDays, other.notificationTTLInDays) && Objects.equals(softDeletedRetentionInDays, other.softDeletedRetentionInDays) && notifyReporter == other.notifyReporter && Objects
-				.equals(processConsumer, other.processConsumer) && Objects.equals(processTriggers,
-					other.processTriggers) && Objects.equals(limitedReadAccess, other.limitedReadAccess) && Objects.equals(reporterAccess,
-						other.reporterAccess) && resourceAccessControl == other.resourceAccessControl && singleDecisionPerErrand == other.singleDecisionPerErrand && excludeEventDescriptionsInEmail == other.excludeEventDescriptionsInEmail
+			.equals(namespace, other.namespace) && Objects.equals(notificationTTLInDays, other.notificationTTLInDays) && Objects.equals(softDeletedRetentionInDays, other.softDeletedRetentionInDays) && Objects.equals(errandRetentionInDays,
+				other.errandRetentionInDays) && notifyReporter == other.notifyReporter && Objects
+					.equals(processConsumer, other.processConsumer) && Objects.equals(processTriggers,
+						other.processTriggers) && Objects.equals(limitedReadAccess, other.limitedReadAccess) && Objects.equals(reporterAccess,
+							other.reporterAccess) && resourceAccessControl == other.resourceAccessControl && singleDecisionPerErrand == other.singleDecisionPerErrand && excludeEventDescriptionsInEmail == other.excludeEventDescriptionsInEmail
 			&& smsNotificationsEnabled == other.smsNotificationsEnabled && Objects.equals(
 				baseUrl, other.baseUrl) && Objects.equals(reporterProfileId, other.reporterProfileId) && Objects.equals(newSubscriberChannels, other.newSubscriberChannels) && Objects.equals(roleFieldRestrictions,
 					other.roleFieldRestrictions) && roleBasedMapping == other.roleBasedMapping
@@ -488,7 +512,8 @@ public class NamespaceConfig {
 	public String toString() {
 		final var builder = new StringBuilder();
 		builder.append("NamespaceConfig [namespace=").append(namespace).append(", municipalityId=").append(municipalityId).append(", displayName=").append(displayName).append(", shortCode=").append(shortCode).append(", notificationTTLInDays=").append(
-			notificationTTLInDays).append(", softDeletedRetentionInDays=").append(softDeletedRetentionInDays).append(", created=").append(created).append(", modified=").append(modified).append(", accessControl=").append(accessControl).append(
+			notificationTTLInDays).append(", softDeletedRetentionInDays=").append(softDeletedRetentionInDays).append(", errandRetentionInDays=").append(errandRetentionInDays).append(", created=").append(created).append(", modified=").append(modified)
+			.append(", accessControl=").append(accessControl).append(
 				", notifyReporter=").append(notifyReporter).append(", roleBasedMapping=").append(
 					roleBasedMapping).append(", resourceAccessControl=").append(resourceAccessControl).append(", singleDecisionPerErrand=").append(singleDecisionPerErrand).append(", excludeEventDescriptionsInEmail=").append(excludeEventDescriptionsInEmail)
 			.append(", smsNotificationsEnabled=").append(smsNotificationsEnabled).append(", baseUrl=").append(baseUrl).append(", reporterProfileId=").append(reporterProfileId).append(", newSubscriberChannels=").append(newSubscriberChannels).append(

@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.Period;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,8 +17,9 @@ import se.sundsvall.supportmanagement.config.ErrandPurgeProperties;
 import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.service.ErrandService;
-import se.sundsvall.supportmanagement.service.config.NamespaceConfigService;
 
+import static java.time.OffsetDateTime.now;
+import static java.time.ZoneId.systemDefault;
 import static java.util.Collections.emptyList;
 import static java.util.UUID.randomUUID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,8 +33,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static se.sundsvall.supportmanagement.model.enums.JobStatus.FAILED;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.RUNNING;
-import static se.sundsvall.supportmanagement.model.enums.JobStatus.STOPPED;
 
 /**
  * The walk of the purge worker: how far it goes, what it counts and what it tells the job it reports against. Which
@@ -63,9 +65,6 @@ class ErrandPurgeRunnerTest {
 	@Mock
 	private JobService jobServiceMock;
 
-	@Mock
-	private NamespaceConfigService namespaceConfigServiceMock;
-
 	private ErrandPurgeRunner runner;
 
 	private ErrandPurgeRunner runner() {
@@ -74,8 +73,8 @@ class ErrandPurgeRunnerTest {
 
 	private ErrandPurgeRunner runner(final Duration progressInterval) {
 		if (runner == null) {
-			runner = new ErrandPurgeRunner(errandsRepositoryMock, errandServiceMock, jobServiceMock, namespaceConfigServiceMock,
-				new ErrandPurgeProperties(Period.ofYears(2), BATCH_SIZE, 2, progressInterval));
+			runner = new ErrandPurgeRunner(errandsRepositoryMock, errandServiceMock, jobServiceMock,
+				new ErrandPurgeProperties(Period.ofYears(2), BATCH_SIZE, Duration.ofHours(3), progressInterval));
 		}
 		return runner;
 	}
@@ -93,7 +92,7 @@ class ErrandPurgeRunnerTest {
 	void runWithNothingToPurge() {
 		batches(emptyList());
 
-		runner().run(run(false, null));
+		runner().run(run());
 
 		verify(jobServiceMock).setRunning(JOB_ID);
 		verify(jobServiceMock).complete(JOB_ID, "Removed 0 of 0 errands reached, 0 could not be removed");
@@ -109,11 +108,15 @@ class ErrandPurgeRunnerTest {
 		when(errandServiceMock.purgeErrand(NAMESPACE, MUNICIPALITY_ID, "b")).thenThrow(new RuntimeException("Constraint violation"));
 		when(errandServiceMock.purgeErrand(NAMESPACE, MUNICIPALITY_ID, "c")).thenReturn(true);
 
-		runner().run(run(false, null));
+		final var purgeRun = run();
+
+		runner().run(purgeRun);
 
 		verify(jobServiceMock).updateProgress(JOB_ID, 2);
 		verify(jobServiceMock).updateProgress(JOB_ID, 3);
 		verify(jobServiceMock).complete(JOB_ID, "Removed 2 of 3 errands reached, 1 could not be removed");
+		// Counted into the run as well, for whoever started it, since the job completes all the same
+		assertThat(purgeRun.failures()).hasValue(1);
 	}
 
 	@Test
@@ -125,7 +128,7 @@ class ErrandPurgeRunnerTest {
 
 		// Nothing may elapse before a report is due, so every errand comes due and the first is reported on well before
 		// the batch holding it has ended.
-		runner(Duration.ZERO).run(run(false, null));
+		runner(Duration.ZERO).run(run());
 
 		verify(jobServiceMock).updateProgress(JOB_ID, 1);
 		// Once as the last errand of the batch comes due and once as the batch ends. The two coincide only because the
@@ -135,50 +138,38 @@ class ErrandPurgeRunnerTest {
 	}
 
 	@Test
-	@DisplayName("Verification that a dry run counts every errand it reaches and removes none of them")
-	void runAsDryRun() {
-		batches(ids("a", "b"), emptyList());
-		stillRunning();
-
-		runner().run(run(true, null));
-
-		verify(jobServiceMock).complete(JOB_ID, "Dry run over 2 errands, none of which were removed");
-		verifyNoInteractions(errandServiceMock);
-	}
-
-	@Test
 	@DisplayName("Verification that an errand gone before the run reached it counts as reached but not as removed by this run")
 	void runWhenErrandIsAlreadyGone() {
 		batches(ids("a"), emptyList());
 		stillRunning();
 		when(errandServiceMock.purgeErrand(NAMESPACE, MUNICIPALITY_ID, "a")).thenReturn(false);
 
-		runner().run(run(false, null));
+		runner().run(run());
 
 		verify(jobServiceMock).complete(JOB_ID, "Removed 0 of 1 errands reached, 0 could not be removed");
 	}
 
 	@Test
-	@DisplayName("Verification that a run stops once it reaches the limit it was started with, without reading a further batch")
-	void runStopsWhenTheLimitIsReached() {
+	@DisplayName("Verification that a run whose time budget has run out starts no further errand, and completes saying the rest is left to the next run")
+	void runStopsStartingErrandsOnceTheTimeBudgetHasRunOut() {
 		batches(ids("a", "b"));
-		stillRunning();
-		when(errandServiceMock.purgeErrand(any(), any(), any())).thenReturn(true);
 
-		runner().run(run(false, 2));
+		runner().run(run(now(systemDefault()).minusSeconds(1)));
 
 		verify(errandsRepositoryMock).findIdsAfter(any(), any(), anyInt());
-		verify(jobServiceMock).complete(JOB_ID, "Removed 2 of 2 errands reached, 0 could not be removed");
+		verify(jobServiceMock).updateProgress(JOB_ID, 0);
+		verify(jobServiceMock).complete(JOB_ID, "Removed 0 of 0 errands reached, 0 could not be removed, the rest is left to the next run as the time budget ran out");
+		verifyNoInteractions(errandServiceMock);
 	}
 
 	@Test
-	@DisplayName("Verification that a run asked to stop finishes the batch it is on and stops there, leaving the job as it was stopped")
-	void runStopsWhenTheJobSaysSo() {
+	@DisplayName("Verification that a run whose job the sweep of stale jobs has failed finishes the batch it is on and ends there, leaving the job as the sweep left it")
+	void runEndsWhenItsJobIsNoLongerRunning() {
 		batches(ids("a", "b"), ids("c", "d"));
-		when(jobServiceMock.statusOf(JOB_ID)).thenReturn(Optional.of(STOPPED));
+		when(jobServiceMock.statusOf(JOB_ID)).thenReturn(Optional.of(FAILED));
 		when(errandServiceMock.purgeErrand(any(), any(), any())).thenReturn(true);
 
-		runner().run(run(false, null));
+		runner().run(run());
 
 		verify(errandsRepositoryMock).findIdsAfter(any(), any(), anyInt());
 		verify(jobServiceMock).updateProgress(JOB_ID, 2);
@@ -191,7 +182,7 @@ class ErrandPurgeRunnerTest {
 	void runWhenReadingErrandsFails() {
 		doThrow(new RuntimeException("Database is unreachable")).when(errandsRepositoryMock).findIdsAfter(any(), any(), anyInt());
 
-		runner().run(run(false, null));
+		runner().run(run());
 
 		verify(jobServiceMock).fail(JOB_ID, "Purge aborted: Database is unreachable");
 	}
@@ -200,28 +191,13 @@ class ErrandPurgeRunnerTest {
 	@DisplayName("Verification that a run leaving the job as running is ended, so that nothing is left reading as under way for as long as the row lives")
 	void runThatLeavesTheJobRunning() {
 		final var purgeRunner = runner();
-		final var purgeRun = run(false, null);
+		final var purgeRun = run();
 		doThrow(new StackOverflowError()).when(errandsRepositoryMock).findIdsAfter(any(), any(), anyInt());
 
 		// Only the run itself is left inside the lambda, so the assertion cannot be met by anything else throwing.
 		assertThatThrownBy(() -> purgeRunner.run(purgeRun)).isInstanceOf(StackOverflowError.class);
 
 		verify(jobServiceMock).fail(JOB_ID, "Purge ended without reaching a result of its own");
-	}
-
-	@Test
-	@DisplayName("Verification that a namespace put under access control while a run is under way stops the run, rather than having it keep removing errands past a guard raised after it started")
-	void runWhenAccessControlIsSwitchedOnMidRun() {
-		batches(ids("a", "b"), ids("c", "d"));
-		stillRunning();
-		when(errandServiceMock.purgeErrand(any(), any(), any())).thenReturn(true);
-		when(namespaceConfigServiceMock.isAccessControlActive(NAMESPACE, MUNICIPALITY_ID)).thenReturn(true);
-
-		runner().run(run(false, null));
-
-		verify(errandsRepositoryMock).findIdsAfter(any(), any(), anyInt());
-		verify(jobServiceMock).fail(JOB_ID, "Purge ended after removing 2 errands: access control was switched on for the namespace while it was running");
-		verify(jobServiceMock, never()).complete(any(), any());
 	}
 
 	/**
@@ -244,8 +220,15 @@ class ErrandPurgeRunnerTest {
 		return List.of(ids);
 	}
 
-	private static PurgeRun run(final boolean dryRun, final Integer maxErrands) {
-		return new PurgeRun(JOB_ID, NAMESPACE, MUNICIPALITY_ID, STARTED_BY, new PurgeSettings(OLDER_THAN, dryRun, maxErrands));
+	/**
+	 * A run with all the time it needs.
+	 */
+	private static PurgeRun run() {
+		return run(now(systemDefault()).plusHours(1));
+	}
+
+	private static PurgeRun run(final OffsetDateTime stopStartingAt) {
+		return new PurgeRun(JOB_ID, NAMESPACE, MUNICIPALITY_ID, STARTED_BY, new PurgeSettings(OLDER_THAN, stopStartingAt), new AtomicInteger());
 	}
 
 	/**

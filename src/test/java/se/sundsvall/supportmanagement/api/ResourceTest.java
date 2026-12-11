@@ -21,7 +21,6 @@ import se.sundsvall.supportmanagement.service.ErrandMeasureService;
 import se.sundsvall.supportmanagement.service.ErrandNoteService;
 import se.sundsvall.supportmanagement.service.ErrandParameterService;
 import se.sundsvall.supportmanagement.service.ErrandProcessService;
-import se.sundsvall.supportmanagement.service.ErrandPurgeService;
 import se.sundsvall.supportmanagement.service.ErrandService;
 import se.sundsvall.supportmanagement.service.ErrandStatementService;
 import se.sundsvall.supportmanagement.service.EventService;
@@ -79,7 +78,6 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 	ErrandNoteService.class,
 	ErrandParameterService.class,
 	ErrandProcessService.class,
-	ErrandPurgeService.class,
 	ErrandReindexService.class,
 	ErrandSearchService.class,
 	ErrandService.class,
