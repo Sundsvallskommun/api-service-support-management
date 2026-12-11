@@ -518,9 +518,9 @@ purged. Along with the errand go everything hanging off it, its revisions includ
 reached into in neighbouring services: its notes, its conversations in MessageExchange and its relations. In a
 namespace running a process, the process is told of every errand removed.
 
-- **Minimum retention:** a retention shorter than `errand.purge.minimum-age` (`P2Y`) is answered with 400 when the
-  namespace config is saved. A shorter retention that reaches the database some other way is passed by the job and
-  reported as failed.
+- **Bounds:** a retention shorter than `errand.purge.minimum-age` (`P2Y`, 730 or 731 days), or longer than 3650 days,
+  is answered with 400 when the namespace config is saved. A shorter retention that reaches the database some other
+  way is passed by the job and reported as failed.
 - **Time budget:** the job starts no new errands once `errand.purge.time-budget` (`PT3H`) has passed, counted from when
   it starts and shared by every namespace. The rest, including namespaces it did not reach, is left to the next night,
   so a backlog is worked off over several nights. Errands that cannot be removed are passed and do not hold up the rest.

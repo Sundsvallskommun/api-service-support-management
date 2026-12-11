@@ -23,6 +23,10 @@ public class ValidErrandRetentionConstraintValidator implements ConstraintValida
 			return true; // No retention means nothing in the namespace is purged
 		}
 
+		if (retentionInDays < 1) {
+			return true; // Refused by @Min on the field, which is also what the API schema shows, so it is not refused twice
+		}
+
 		if (!properties.permitsRetentionInDays(retentionInDays)) {
 			useCustomMessageForValidation(context, CUSTOM_ERROR_MESSAGE_TEMPLATE.formatted(properties.minimumRetentionInDays(), properties.minimumAge()));
 			return false;

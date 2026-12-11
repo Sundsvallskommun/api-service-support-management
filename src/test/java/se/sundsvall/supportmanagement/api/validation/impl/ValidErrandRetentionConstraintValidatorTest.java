@@ -70,14 +70,11 @@ class ValidErrandRetentionConstraintValidatorTest {
 	@ValueSource(ints = {
 		-1, 0
 	})
-	void retentionBelowOneIsRefusedEvenWithoutMinimumAge(final int retentionInDays) {
-		final var noFloor = validator("P0D");
-		when(constraintValidatorContextMock.buildConstraintViolationWithTemplate(any())).thenReturn(constraintViolationBuilderMock);
+	void retentionBelowOneIsLeftToMinOnTheField(final int retentionInDays) {
+		// Refused by @Min(1) on the field instead, so that the value is not refused twice
+		assertThat(validator.isValid(retentionInDays, constraintValidatorContextMock)).isTrue();
 
-		assertThat(noFloor.isValid(retentionInDays, constraintValidatorContextMock)).isFalse();
-
-		verify(constraintValidatorContextMock).buildConstraintViolationWithTemplate("must be at least 1 days (P0D)");
-		verify(constraintViolationBuilderMock).addConstraintViolation();
+		verifyNoInteractions(constraintValidatorContextMock, constraintViolationBuilderMock);
 	}
 
 	@Test

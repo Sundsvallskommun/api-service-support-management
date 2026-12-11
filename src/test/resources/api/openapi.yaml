@@ -25718,12 +25718,15 @@ components:
         errandRetentionInDays:
           type: integer
           format: int32
-          description: Days an errand in this namespace is kept after it was last
-            touched before it is purged for good by the nightly purge. Leaving it
-            out purges nothing in the namespace. Must be at least as long as the minimum
-            age the service is configured with (by default two years).
+          description: "Days an errand in this namespace is kept after it was last\
+            \ touched before it is purged for good by the nightly purge. Leaving it\
+            \ out purges nothing in the namespace. Must be at least as long as the\
+            \ minimum age the service is configured with (by default two years, which\
+            \ is 730 or 731 days depending on leap days), and at most ten years."
           examples:
           - 1095
+          maximum: 3650
+          minimum: 1
         created:
           type: string
           format: date-time

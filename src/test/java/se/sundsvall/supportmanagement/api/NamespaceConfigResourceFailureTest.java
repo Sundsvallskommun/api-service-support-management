@@ -4,8 +4,11 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -253,11 +256,19 @@ class NamespaceConfigResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
+	private static Stream<Arguments> createWithErrandRetentionInDaysOutOfBoundsArguments() {
+		return Stream.of(
+			// The bounds the API schema shows
+			Arguments.of(-1, "must be greater than or equal to 1"),
+			Arguments.of(0, "must be greater than or equal to 1"),
+			Arguments.of(3651, "must be less than or equal to 3650"),
+			// The floor, worked out in days from the current date
+			Arguments.of(365, "must be at least %d days (P2Y)".formatted(DAYS.between(LocalDate.now(systemDefault()).minusYears(2), LocalDate.now(systemDefault())))));
+	}
+
 	@ParameterizedTest
-	@ValueSource(ints = {
-		-1, 0, 365
-	})
-	void createWithErrandRetentionInDaysBelowMinimumAge(final int errandRetentionInDays) {
+	@MethodSource("createWithErrandRetentionInDaysOutOfBoundsArguments")
+	void createWithErrandRetentionInDaysOutOfBounds(final int errandRetentionInDays, final String expectedMessage) {
 		final var namespaceConfig = NamespaceConfig.create().withDisplayName(DISPLAY_NAME).withShortCode(SHORT_CODE).withErrandRetentionInDays(errandRetentionInDays);
 
 		final var response = webTestClient.post()
@@ -275,7 +286,7 @@ class NamespaceConfigResourceFailureTest {
 		assertThat(response.getStatus()).isEqualTo(BAD_REQUEST);
 		assertThat(response.getViolations())
 			.extracting(Violation::field, Violation::message)
-			.containsExactly(tuple("errandRetentionInDays", "must be at least %d days (P2Y)".formatted(DAYS.between(LocalDate.now(systemDefault()).minusYears(2), LocalDate.now(systemDefault())))));
+			.containsExactly(tuple("errandRetentionInDays", expectedMessage));
 
 		verifyNoInteractions(serviceMock);
 	}

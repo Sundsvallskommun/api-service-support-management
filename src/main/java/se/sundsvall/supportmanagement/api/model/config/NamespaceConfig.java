@@ -2,6 +2,7 @@ package se.sundsvall.supportmanagement.api.model.config;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
@@ -45,9 +46,11 @@ public class NamespaceConfig {
 		examples = "90")
 	private Integer softDeletedRetentionInDays;
 
+	@Min(1)
+	@Max(3650)
 	@ValidErrandRetention
 	@Schema(
-		description = "Days an errand in this namespace is kept after it was last touched before it is purged for good by the nightly purge. Leaving it out purges nothing in the namespace. Must be at least as long as the minimum age the service is configured with (by default two years).",
+		description = "Days an errand in this namespace is kept after it was last touched before it is purged for good by the nightly purge. Leaving it out purges nothing in the namespace. Must be at least as long as the minimum age the service is configured with (by default two years, which is 730 or 731 days depending on leap days), and at most ten years.",
 		examples = "1095")
 	private Integer errandRetentionInDays;
 
