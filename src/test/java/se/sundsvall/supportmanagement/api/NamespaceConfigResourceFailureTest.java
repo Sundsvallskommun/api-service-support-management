@@ -1,10 +1,14 @@
 package se.sundsvall.supportmanagement.api;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -18,6 +22,8 @@ import se.sundsvall.supportmanagement.service.ErrandActionService;
 import se.sundsvall.supportmanagement.service.config.NamespaceConfigService;
 import se.sundsvall.supportmanagement.service.config.ValidationService;
 
+import static java.time.ZoneId.systemDefault;
+import static java.time.temporal.ChronoUnit.DAYS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -246,6 +252,41 @@ class NamespaceConfigResourceFailureTest {
 		assertThat(response.getViolations())
 			.extracting(Violation::field, Violation::message)
 			.containsExactly(tuple("softDeletedRetentionInDays", "must be greater than or equal to 1"));
+
+		verifyNoInteractions(serviceMock);
+	}
+
+	private static Stream<Arguments> createWithErrandRetentionInDaysOutOfBoundsArguments() {
+		return Stream.of(
+			// The bounds the API schema shows
+			Arguments.of(-1, "must be greater than or equal to 1"),
+			Arguments.of(0, "must be greater than or equal to 1"),
+			Arguments.of(3651, "must be less than or equal to 3650"),
+			// The floor, worked out in days from the current date
+			Arguments.of(365, "must be at least %d days (P2Y)".formatted(DAYS.between(LocalDate.now(systemDefault()).minusYears(2), LocalDate.now(systemDefault())))));
+	}
+
+	@ParameterizedTest
+	@MethodSource("createWithErrandRetentionInDaysOutOfBoundsArguments")
+	void createWithErrandRetentionInDaysOutOfBounds(final int errandRetentionInDays, final String expectedMessage) {
+		final var namespaceConfig = NamespaceConfig.create().withDisplayName(DISPLAY_NAME).withShortCode(SHORT_CODE).withErrandRetentionInDays(errandRetentionInDays);
+
+		final var response = webTestClient.post()
+			.uri(uriBuilder -> uriBuilder.path(PATH).build(Map.of("namespace", NAMESPACE, "municipalityId", MUNICIPALITY_ID)))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(namespaceConfig)
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getTitle()).isEqualTo("Constraint Violation");
+		assertThat(response.getStatus()).isEqualTo(BAD_REQUEST);
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("errandRetentionInDays", expectedMessage));
 
 		verifyNoInteractions(serviceMock);
 	}

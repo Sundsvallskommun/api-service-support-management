@@ -46,6 +46,7 @@ class NamespaceConfigTest {
 		final var shortCode = "shortCode";
 		final var notificationTTLInDays = 40;
 		final var softDeletedRetentionInDays = 90;
+		final var errandRetentionInDays = 1095;
 		final var created = OffsetDateTime.now();
 		final var modified = OffsetDateTime.now().plusDays(1);
 		final var accessControl = true;
@@ -71,6 +72,7 @@ class NamespaceConfigTest {
 			.withShortCode(shortCode)
 			.withNotificationTTLInDays(notificationTTLInDays)
 			.withSoftDeletedRetentionInDays(softDeletedRetentionInDays)
+			.withErrandRetentionInDays(errandRetentionInDays)
 			.withAccessControl(accessControl)
 			.withNotifyReporter(notifyReporter)
 			.withRoleBasedMapping(roleBasedMapping)
@@ -96,6 +98,7 @@ class NamespaceConfigTest {
 		assertThat(bean.getShortCode()).isEqualTo(shortCode);
 		assertThat(bean.getNotificationTTLInDays()).isEqualTo(notificationTTLInDays);
 		assertThat(bean.getSoftDeletedRetentionInDays()).isEqualTo(softDeletedRetentionInDays);
+		assertThat(bean.getErrandRetentionInDays()).isEqualTo(errandRetentionInDays);
 		assertThat(bean.isAccessControl()).isEqualTo(accessControl);
 		assertThat(bean.isNotifyReporter()).isEqualTo(notifyReporter);
 		assertThat(bean.isRoleBasedMapping()).isEqualTo(roleBasedMapping);

@@ -17,8 +17,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace.NONE;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.PENDING;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.RUNNING;
-import static se.sundsvall.supportmanagement.model.enums.JobType.ERRAND_PURGE;
-import static se.sundsvall.supportmanagement.model.enums.JobType.MOVE_LABEL;
 
 /**
  * Verifies against a real database the pair of queries that together find the jobs that have gone quiet: one finds
@@ -68,18 +66,5 @@ class JobRepositoryTest {
 		assertThat(jobRepository.findByStatusInAndModifiedBefore(ACTIVE, quietSince))
 			.extracting(JobEntity::getId)
 			.doesNotContain("job-ended-long-ago");
-	}
-
-	@Test
-	void findByIdAndNamespaceAndMunicipalityIdAndType() {
-		assertThat(jobRepository.findByIdAndNamespaceAndMunicipalityIdAndType("job-gone-quiet", "NAMESPACE-1", "2281", ERRAND_PURGE))
-			.map(JobEntity::getId)
-			.contains("job-gone-quiet");
-	}
-
-	@Test
-	@DisplayName("Verification that a job of another kind is not answered for, which is what keeps a resource from reaching work that is not its own")
-	void findByIdAndNamespaceAndMunicipalityIdAndTypeWithAnotherType() {
-		assertThat(jobRepository.findByIdAndNamespaceAndMunicipalityIdAndType("job-gone-quiet", "NAMESPACE-1", "2281", MOVE_LABEL)).isEmpty();
 	}
 }

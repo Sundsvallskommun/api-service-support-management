@@ -42,6 +42,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_ACCESS_CONTROL;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_BASE_URL;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_DISPLAY_NAME;
+import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_ERRAND_RETENTION_IN_DAYS;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_EXCLUDE_EVENT_DESCRIPTIONS_IN_EMAIL;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_NEW_SUBSCRIBER_CHANNELS;
 import static se.sundsvall.supportmanagement.integration.db.util.ConfigPropertyExtractor.PROPERTY_NOTIFICATION_TTL_IN_DAYS;
@@ -137,6 +138,8 @@ public class NamespaceConfigMapper {
 		// errands is left out rather than stored empty
 		ofNullable(config.getSoftDeletedRetentionInDays())
 			.ifPresent(days -> entity.withValue(toNamespaceConfigPropertyEmbeddable(PROPERTY_SOFT_DELETED_RETENTION_IN_DAYS, String.valueOf(days), INTEGER)));
+		ofNullable(config.getErrandRetentionInDays())
+			.ifPresent(days -> entity.withValue(toNamespaceConfigPropertyEmbeddable(PROPERTY_ERRAND_RETENTION_IN_DAYS, String.valueOf(days), INTEGER)));
 		ofNullable(config.getTeliaAceWorkItemBaseUrl())
 			.ifPresent(baseUrl -> entity.withValue(toNamespaceConfigPropertyEmbeddable(PROPERTY_TELIA_ACE_WORK_ITEM_BASE_URL, baseUrl, STRING)));
 		ofNullable(config.getBaseUrl())
@@ -182,6 +185,7 @@ public class NamespaceConfigMapper {
 			.withNewSubscriberChannels(toChannels(ConfigPropertyExtractor.getNullableValue(entity, PROPERTY_NEW_SUBSCRIBER_CHANNELS)))
 			.withNotificationTTLInDays(getValue(entity, PROPERTY_NOTIFICATION_TTL_IN_DAYS))
 			.withSoftDeletedRetentionInDays(ConfigPropertyExtractor.getNullableValue(entity, PROPERTY_SOFT_DELETED_RETENTION_IN_DAYS))
+			.withErrandRetentionInDays(ConfigPropertyExtractor.getNullableValue(entity, PROPERTY_ERRAND_RETENTION_IN_DAYS))
 			.withProcessConsumer(getNullableValue(entity, PROPERTY_PROCESS_CONSUMER))
 			.withProcessTriggers(toProcessTriggers(entity))
 			.withTeliaAceWorkItemEnabled(readOptionalToggle(entity, PROPERTY_TELIA_ACE_WORK_ITEM_ENABLED))

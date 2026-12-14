@@ -173,6 +173,8 @@ scheduler:
     enabled: false
   job:
     cron: "-"
+  errand-purge:
+    cron: "-"
   telia-ace-work-item:
     cron: "-"
     # The default is off, but EmailReaderTeliaAceNotificationIT tests the queuing itself, so it needs this on.

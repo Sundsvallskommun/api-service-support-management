@@ -53,9 +53,9 @@ class AccessControlChokePointTest {
 		se.sundsvall.supportmanagement.service.scheduler.webmessagecollector.WebMessageCollectorWorker.class,
 		se.sundsvall.supportmanagement.service.MessageExchangeSyncService.class,
 
-		// The retention purge runs on a cutoff rather than on behalf of a caller, so there is no user to authorize.
-		// It reaches errands without an access check by design, which is why ErrandPurgeService refuses to start a run
-		// at all in a namespace that has access control switched on.
+		// The retention purge runs nightly on the retention of the namespace rather than on behalf of a caller, so there is
+		// no user to authorize. The retention can only be set by whoever may administer the configuration of the namespace,
+		// which is held to NAMESPACE_CONFIG RW where access control is switched on.
 		se.sundsvall.supportmanagement.service.job.ErrandPurgeRunner.class,
 
 		// The removal of soft deleted errands runs on how long an errand has been soft deleted rather than on behalf of a

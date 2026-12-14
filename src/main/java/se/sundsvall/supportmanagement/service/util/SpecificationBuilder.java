@@ -17,8 +17,6 @@ public class SpecificationBuilder<T> {
 	private static final String DELETED_ATTRIBUTE = "deleted";
 	private static final String DELETED_BY_ATTRIBUTE = "deletedBy";
 	private static final String TOUCHED_ATTRIBUTE = "touched";
-	private static final String MODIFIED_ATTRIBUTE = "modified";
-	private static final String CREATED_ATTRIBUTE = "created";
 
 	public static Specification<ErrandEntity> withNamespace(String namespace) {
 		return ERRAND_ENTITY_BUILDER.buildEqualFilter("namespace", namespace);
@@ -73,17 +71,15 @@ public class SpecificationBuilder<T> {
 	/**
 	 * Matches errands that have not been touched since the sent in point in time.
 	 * <p>
-	 * The first of touched, modified and created that is set says when an errand was last touched. An errand carrying
-	 * none of them is left out.
+	 * Compares touched alone, which ErrandListener sets on every insert and update, so that the comparison is a range on
+	 * the index on municipality, namespace and touched rather than a read of every errand in the namespace. An errand
+	 * without touched is left out.
 	 *
 	 * @param  cutoff the point in time an errand must have been untouched since
 	 * @return        specification matching errands last touched before the sent in point in time
 	 */
 	public static Specification<ErrandEntity> withLastTouchedBefore(OffsetDateTime cutoff) {
-		return (root, _, criteriaBuilder) -> criteriaBuilder.lessThan(criteriaBuilder.<OffsetDateTime>coalesce()
-			.value(root.get(TOUCHED_ATTRIBUTE))
-			.value(root.get(MODIFIED_ATTRIBUTE))
-			.value(root.get(CREATED_ATTRIBUTE)), cutoff);
+		return (root, _, criteriaBuilder) -> criteriaBuilder.lessThan(root.get(TOUCHED_ATTRIBUTE), cutoff);
 	}
 
 	/**

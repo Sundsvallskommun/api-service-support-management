@@ -9,8 +9,9 @@ import se.sundsvall.supportmanagement.config.ErrandPurgeProperties;
 import se.sundsvall.supportmanagement.integration.db.ErrandsRepository;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
 import se.sundsvall.supportmanagement.service.ErrandService;
-import se.sundsvall.supportmanagement.service.config.NamespaceConfigService;
 
+import static java.time.OffsetDateTime.now;
+import static java.time.ZoneId.systemDefault;
 import static java.util.Objects.isNull;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.supportmanagement.model.enums.JobStatus.RUNNING;
@@ -22,16 +23,22 @@ import static se.sundsvall.supportmanagement.service.util.SpecificationBuilder.w
  * Walks a namespace and removes the errands that have passed their retention period.
  * <p>
  * Errands are read in batches but removed one at a time, each in a transaction of its own. An errand that cannot be
- * removed is counted as failed, its id is logged, and the walk carries on.
+ * removed is counted as failed, its id is logged, and the walk carries on. The failures are counted into the run as
+ * well, since the job ends as completed regardless and whoever started the run would otherwise not see them.
  * <p>
  * The batch query is keyed on the id of the last errand reached, so the walk passes an errand that failed instead of
  * meeting it again on the next batch.
  * <p>
+ * A run starts no errand once its time budget has run out. It finishes the errand it is on and ends as completed,
+ * leaving the rest to the next run.
+ * <p>
  * Progress is written to the job at every batch boundary, and from inside a batch that outlasts the interval a run
  * reports on.
  * <p>
- * Whether the job has been asked to stop is read from the job table at the batch boundary alone. A run therefore stops
- * on a batch boundary, on whichever instance the stop was asked for.
+ * A run ends when it has walked every errand past the retention, or when its time budget has run out. At every batch
+ * boundary it also reads its job back, and ends if the job is no longer running: the sweep of stale jobs fails a run
+ * that has gone quiet for too long, and the run then leaves the job as the sweep left it. Changing or removing the
+ * retention of the namespace does not affect a run already under way, only the runs that follow.
  */
 @Service
 public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
@@ -39,15 +46,13 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 	private static final Logger LOG = LoggerFactory.getLogger(ErrandPurgeRunner.class);
 
 	private static final String ABORTED_MESSAGE = "Purge aborted: %s";
-	private static final String DRY_RUN_SUMMARY = "Dry run over %d errands, none of which were removed";
 	private static final String RUN_SUMMARY = "Removed %d of %d errands reached, %d could not be removed";
+	private static final String TIME_BUDGET_SPENT = ", the rest is left to the next run as the time budget ran out";
 	private static final String ENDED_WITHOUT_RESULT = "Purge ended without reaching a result of its own";
-	private static final String ACCESS_CONTROL_SWITCHED_ON = "Purge ended after removing %d errands: access control was switched on for the namespace while it was running";
 
 	private final ErrandsRepository errandsRepository;
 	private final ErrandService errandService;
 	private final JobService jobService;
-	private final NamespaceConfigService namespaceConfigService;
 	private final int batchSize;
 	private final long progressIntervalNanos;
 
@@ -55,14 +60,12 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 		final ErrandsRepository errandsRepository,
 		final ErrandService errandService,
 		final JobService jobService,
-		final NamespaceConfigService namespaceConfigService,
 		final ErrandPurgeProperties properties) {
 
 		super(jobService);
 		this.errandsRepository = errandsRepository;
 		this.errandService = errandService;
 		this.jobService = jobService;
-		this.namespaceConfigService = namespaceConfigService;
 		this.batchSize = properties.batchSize();
 		this.progressIntervalNanos = properties.progressInterval().toNanos();
 	}
@@ -86,9 +89,9 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 
 	@Override
 	protected void work(final PurgeRun run) {
-		LOG.info("Purge {} started for namespace {} in municipality {} by {}, removing errands untouched since {}{}",
+		LOG.info("Purge {} started for namespace {} in municipality {} by {}, removing errands untouched since {}",
 			run.jobId(), sanitizeForLogging(run.namespace()), sanitizeForLogging(run.municipalityId()), sanitizeForLogging(run.startedBy()),
-			run.settings().olderThan(), run.settings().dryRun() ? " (dry run, nothing is removed)" : "");
+			run.settings().olderThan());
 
 		final var counters = new Counters();
 		walk(run, counters);
@@ -108,28 +111,31 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 	}
 
 	/**
-	 * Walks the namespace to the end of the work. A walk that ends because the job was stopped leaves it as stopped,
-	 * which is a state of its own even though this run did not write it.
+	 * Walks the namespace to the end of the work. A walk that ends because its job is no longer running leaves the job
+	 * as it found it, since whatever ended the job wrote the outcome.
 	 */
 	private void walk(final PurgeRun run, final Counters counters) {
 		String cursor = null;
 		var lastReport = System.nanoTime();
 
 		while (true) {
-			final var budget = remainingBudget(run, counters);
-			if (budget <= 0) {
-				jobService.complete(run.jobId(), summaryOf(run, counters));
-				return;
-			}
-
-			final var ids = errandsRepository.findIdsAfter(reachedBy(run.namespace(), run.municipalityId(), run.settings().olderThan()), cursor, (int) Math.min(batchSize, budget));
+			final var ids = errandsRepository.findIdsAfter(reachedBy(run.namespace(), run.municipalityId(), run.settings().olderThan()), cursor, batchSize);
 
 			if (ids.isEmpty()) {
-				jobService.complete(run.jobId(), summaryOf(run, counters));
+				jobService.complete(run.jobId(), summaryOf(counters));
 				return;
 			}
 
 			for (final var id : ids) {
+				// Asked before every errand rather than between batches, so that the run ends close to its time budget however
+				// slow the services a removal reaches into happen to be
+				if (hasRunOutOfTime(run)) {
+					LOG.info("Purge {} ran out of time after {} errands, leaving the rest to the next run", run.jobId(), counters.processed);
+					jobService.updateProgress(run.jobId(), counters.processed);
+					jobService.complete(run.jobId(), summaryOf(counters) + TIME_BUDGET_SPENT);
+					return;
+				}
+
 				// Advanced before the errand is handled, so that one which cannot be removed is passed rather than met
 				// again on the next batch.
 				cursor = id;
@@ -148,20 +154,10 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 			jobService.updateProgress(run.jobId(), counters.processed);
 			lastReport = System.nanoTime();
 
-			// Asked between batches, and answered by the job rather than by this instance, so that a run can be stopped
-			// from wherever the request happens to land.
+			// Asked between batches, so that a run the sweep of stale jobs has failed while it was quiet is not carried on
+			// behind the back of the job it reports against
 			if (isStopped(run)) {
-				LOG.info("Purge {} stopped after {} errands", run.jobId(), counters.processed);
-				return;
-			}
-
-			// Asked again for every batch rather than only when the run was accepted. A run lasts hours, and a namespace
-			// that has been put under access control in the meantime must not keep having its errands removed by a run
-			// that started before the guard went up.
-			if (namespaceConfigService.isAccessControlActive(run.namespace(), run.municipalityId())) {
-				LOG.warn("Purge {} of namespace {} in municipality {} ended after {} errands: access control was switched on while it was running",
-					run.jobId(), sanitizeForLogging(run.namespace()), sanitizeForLogging(run.municipalityId()), counters.processed);
-				jobService.fail(run.jobId(), ACCESS_CONTROL_SWITCHED_ON.formatted(counters.deleted));
+				LOG.info("Purge {} ended after {} errands, as its job is no longer running", run.jobId(), counters.processed);
 				return;
 			}
 		}
@@ -169,10 +165,6 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 
 	private void handle(final PurgeRun run, final String id, final Counters counters) {
 		counters.processed++;
-
-		if (run.settings().dryRun()) {
-			return;
-		}
 
 		try {
 			// An errand that was already gone counts as reached but not as removed by this run, so that a run does not
@@ -182,6 +174,7 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 			}
 		} catch (final Exception e) {
 			counters.failed++;
+			run.failures().incrementAndGet();
 			LOG.warn("Purge {} could not remove errand {} in namespace {} for municipality {}: {}", run.jobId(),
 				sanitizeForLogging(id), sanitizeForLogging(run.namespace()), sanitizeForLogging(run.municipalityId()),
 				isNull(e.getMessage()) ? e.getClass().getName() : sanitizeForLogging(e.getMessage()));
@@ -199,11 +192,10 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 	}
 
 	/**
-	 * How many more errands the run may handle before it reaches the limit it was started with, or
-	 * {@link Long#MAX_VALUE} for a run without a limit.
+	 * Whether the run has reached the point in time from which it starts no further errands.
 	 */
-	private static long remainingBudget(final PurgeRun run, final Counters counters) {
-		return isNull(run.settings().maxErrands()) ? Long.MAX_VALUE : (long) run.settings().maxErrands() - counters.processed;
+	private static boolean hasRunOutOfTime(final PurgeRun run) {
+		return !now(systemDefault()).isBefore(run.settings().stopStartingAt());
 	}
 
 	/**
@@ -215,10 +207,8 @@ public class ErrandPurgeRunner extends JobRunner<PurgeRun> {
 			.isPresent();
 	}
 
-	private static String summaryOf(final PurgeRun run, final Counters counters) {
-		return run.settings().dryRun()
-			? DRY_RUN_SUMMARY.formatted(counters.processed)
-			: RUN_SUMMARY.formatted(counters.deleted, counters.processed, counters.failed);
+	private static String summaryOf(final Counters counters) {
+		return RUN_SUMMARY.formatted(counters.deleted, counters.processed, counters.failed);
 	}
 
 	/**

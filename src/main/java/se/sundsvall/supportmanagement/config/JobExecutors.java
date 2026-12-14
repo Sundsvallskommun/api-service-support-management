@@ -3,13 +3,9 @@ package se.sundsvall.supportmanagement.config;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
- * The part of building a job executor that every kind of job shares - bounded, no queue, core threads allowed to
- * time out - factored out of {@code LabelRestructureConfig} and {@code ErrandPurgeConfig}, which used to build this
- * same
- * executor twice over, differing only in thread-name prefix and pool size. The pools themselves stay separate: a
- * purge "may be at it for hours", so sharing one pool between the two kinds of job would let a bulk deletion starve
- * label moves for just as long, and the 503 a caller gets when a pool has no thread free promises "too many jobs
- * <em>of this kind</em>", which is only true per kind.
+ * The part of building a job executor that every kind of job started on request shares - bounded, no queue, core
+ * threads allowed to time out. Each kind of job keeps a pool of its own, since the 503 a caller gets when a pool has no
+ * thread free promises "too many jobs <em>of this kind</em>", which is only true per kind.
  */
 final class JobExecutors {
 
