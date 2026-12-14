@@ -6,6 +6,9 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -39,6 +42,7 @@ class TeliaAceWorkItemServiceTest {
 	private static final String BASE_URL = "https://draken.sundsvall.se/kontaktsundsvall";
 	private static final String SENDER = "anna.andersson@example.com";
 	private static final String ASSIGNED_USER_ID = "jep11jep";
+	private static final String SUBJECT = "Fråga om bygglov";
 
 	@Mock
 	private TeliaAceWorkItemRepository workItemRepositoryMock;
@@ -73,7 +77,7 @@ class TeliaAceWorkItemServiceTest {
 	}
 
 	private static Email email() {
-		return new Email().sender(SENDER);
+		return new Email().sender(SENDER).subject(SUBJECT);
 	}
 
 	// The global toggle defaults to disabled, but every test here except the one for that default exercises
@@ -101,9 +105,43 @@ class TeliaAceWorkItemServiceTest {
 		assertThat(workItem.getMunicipalityId()).isEqualTo(MUNICIPALITY_ID);
 		assertThat(workItem.getNamespace()).isEqualTo(NAMESPACE);
 		assertThat(workItem.getFromAddress()).isEqualTo(SENDER);
-		assertThat(workItem.getSubject()).isEqualTo("Nytt ärende i Draken");
+		assertThat(workItem.getSubject()).isEqualTo(SUBJECT);
 		assertThat(workItem.getContentUrl()).isEqualTo(BASE_URL + "/arende/" + ERRAND_NUMBER);
 		assertThat(workItem.getPredefinedAgentName()).isNull();
+	}
+
+	@Test
+	void notify_sanitizesTheSubject() {
+		mockNamespaceConfig(NamespaceConfig.create().withTeliaAceWorkItemEnabled(true).withTeliaAceWorkItemBaseUrl(BASE_URL));
+
+		service.notify(errand(), email().subject(" SV:\r\n  Fråga om\tbygglov "));
+
+		verify(workItemRepositoryMock).save(workItemCaptor.capture());
+		assertThat(workItemCaptor.getValue().getSubject()).isEqualTo("SV: Fråga om bygglov");
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {
+		" ", "\r\n\t"
+	})
+	void notify_withoutSubject_queuesNullSubject(final String subject) {
+		mockNamespaceConfig(NamespaceConfig.create().withTeliaAceWorkItemEnabled(true).withTeliaAceWorkItemBaseUrl(BASE_URL));
+
+		service.notify(errand(), email().subject(subject));
+
+		verify(workItemRepositoryMock).save(workItemCaptor.capture());
+		assertThat(workItemCaptor.getValue().getSubject()).isNull();
+	}
+
+	@Test
+	void notify_withTooLongSubject_queuesItTruncated() {
+		mockNamespaceConfig(NamespaceConfig.create().withTeliaAceWorkItemEnabled(true).withTeliaAceWorkItemBaseUrl(BASE_URL));
+
+		service.notify(errand(), email().subject("a".repeat(300)));
+
+		verify(workItemRepositoryMock).save(workItemCaptor.capture());
+		assertThat(workItemCaptor.getValue().getSubject()).isEqualTo("a".repeat(255));
 	}
 
 	@Test

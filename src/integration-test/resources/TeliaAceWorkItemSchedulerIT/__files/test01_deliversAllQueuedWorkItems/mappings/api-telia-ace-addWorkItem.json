@@ -11,7 +11,7 @@
 			{
 				"equalToJson": {
 					"from": "anna.andersson@example.com",
-					"subject": "Nytt ärende i Draken",
+					"subject": "Fråga om bygglov",
 					"entrance": "the-entrance",
 					"errand": "w01",
 					"workitem": "Öppna ärendet i Draken",

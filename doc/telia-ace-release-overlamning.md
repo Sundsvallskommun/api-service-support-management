@@ -59,8 +59,8 @@ Sätt integrationen (URL och inloggning) **innan** du slår på flaggorna. Då h
 
 ## Verifiering
 
-- [ ] Skicka ett mejl till Kontakt Sundsvalls inkorg. En work item ska dyka upp i ACE inom cirka 2 minuter, och länken ska öppna rätt ärende.
-- [ ] Svara på samma ärende via mejl. Den befintliga work itemen ska uppdateras ("Nytt meddelande mottaget från …"), inte dupliceras.
+- [ ] Skicka ett mejl till Kontakt Sundsvalls inkorg. En work item med mejlets ämnesrad ska dyka upp i ACE inom cirka 2 minuter, och länken ska öppna rätt ärende.
+- [ ] Svara på samma ärende via mejl. Den befintliga work itemen ska uppdateras ("Nytt meddelande från {avsändare}: {ämne}. Öppna ärendet i Draken"), inte dupliceras.
 - [ ] Tabellen `telia_ace_work_item` ska tömmas och `telia_ace_contact` ska få en rad per ärende.
 - [ ] Health-indikatorn `deliver_telia_ace_work_items` ska vara grön.
 
