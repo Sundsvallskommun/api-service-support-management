@@ -20,8 +20,10 @@ public final class TeliaAceText {
 	private TeliaAceText() {}
 
 	/**
-	 * Makes an email subject fit to show in Telia ACE: control characters such as line breaks become spaces, runs of
-	 * whitespace become one space, and the result is trimmed and truncated to {@link #MAX_SUBJECT_LENGTH}.
+	 * Makes an email subject fit to show on one line in Telia ACE: ASCII control characters (U+0000-U+001F and U+007F,
+	 * such as line breaks and tabs) become spaces, runs of whitespace become one space, and the result is trimmed and
+	 * truncated to {@link #MAX_SUBJECT_LENGTH}. Other Unicode characters, such as bidi marks and zero-width characters,
+	 * are kept as they are, the same as in the errand title the subject also becomes.
 	 *
 	 * @param  subject the email subject, may be null
 	 * @return         the sanitized subject, or null if nothing but whitespace is left
