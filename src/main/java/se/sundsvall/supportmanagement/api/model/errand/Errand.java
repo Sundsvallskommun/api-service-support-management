@@ -47,7 +47,6 @@ public class Errand {
 	private String errandNumber;
 
 	@Schema(description = "Title for the errand", examples = "Title for the errand")
-	@NotBlank(groups = OnCreate.class)
 	private String title;
 
 	@Schema(implementation = Priority.class)

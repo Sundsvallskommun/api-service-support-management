@@ -183,6 +183,33 @@ class ErrandsResourceTest {
 	}
 
 	@Test
+	void createErrandWithoutTitle() {
+		// Parameter values
+		final var errandInstance = createErrandInstance("reporterUserId", true).withTitle(null);
+
+		// Mock
+		when(errandServiceMock.createErrand(NAMESPACE, MUNICIPALITY_ID, errandInstance, null)).thenReturn(ERRAND_ID);
+
+		// Call
+		webTestClient.post()
+			.uri(builder -> builder.path(PATH).build(Map.of("namespace", NAMESPACE, "municipalityId", MUNICIPALITY_ID)))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(errandInstance)
+			.exchange()
+			.expectStatus().isCreated()
+			.expectHeader().contentType(ALL)
+			.expectHeader().location(LOCATION)
+			.expectBody().isEmpty();
+
+		// Verification
+		verify(metadataServiceMock).findCategories(any(), any(), any(Sort.class));
+		verify(metadataServiceMock).findStatuses(any(), any(), any(Sort.class));
+		verify(metadataServiceMock).findTypes(any(), any(), any());
+		verify(metadataServiceMock).findRoles(eq(NAMESPACE), eq(MUNICIPALITY_ID), any(Sort.class));
+		verify(errandServiceMock).createErrand(NAMESPACE, MUNICIPALITY_ID, errandInstance, null);
+	}
+
+	@Test
 	void readErrand() {
 		// Parameter values
 		final var errand = Errand.create().withId(ERRAND_ID);
