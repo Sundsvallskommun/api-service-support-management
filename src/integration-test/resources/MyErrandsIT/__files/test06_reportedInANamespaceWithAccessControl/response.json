@@ -1,0 +1,71 @@
+{
+	"content": [
+		{
+			"errandNumber": "AP-23020003",
+			"id": "58c41b44-0b9f-413d-bd46-406d24bf5ca8",
+			"parameters": [
+				{
+					"displayName": "Granted",
+					"key": "granted-key",
+					"values": [],
+					"version": 0
+				}
+			],
+			"status": "STATUS-2506",
+			"title": "E-service",
+			"namespace": "NAMESPACE-2506",
+			"namespaceDisplayName": "Namespace 2506"
+		}
+	],
+	"empty": false,
+	"first": true,
+	"last": true,
+	"number": 0,
+	"numberOfElements": 1,
+	"pageable": {
+		"offset": 0,
+		"pageNumber": 0,
+		"pageSize": 20,
+		"paged": true,
+		"sort": [
+			{
+				"ascending": false,
+				"descending": true,
+				"direction": "DESC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "touched"
+			},
+			{
+				"ascending": true,
+				"descending": false,
+				"direction": "ASC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "id"
+			}
+		],
+		"unpaged": false
+	},
+	"size": 20,
+	"sort": [
+		{
+			"ascending": false,
+			"descending": true,
+			"direction": "DESC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "touched"
+		},
+		{
+			"ascending": true,
+			"descending": false,
+			"direction": "ASC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "id"
+		}
+	],
+	"totalElements": 1,
+	"totalPages": 1
+}

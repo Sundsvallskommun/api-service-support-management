@@ -1,0 +1,80 @@
+{
+	"content": [
+		{
+			"actions": [],
+			"activeNotifications": [],
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2026-01-01T10:00:00+01:00",
+			"errandNumber": "PN-26010001",
+			"externalTags": [],
+			"id": "aa000000-0000-0000-0000-0000000000a1",
+			"jsonParameters": [],
+			"labels": [],
+			"lifecycle": "ACTIVE",
+			"measures": [],
+			"parameters": [],
+			"phases": [],
+			"priority": "MEDIUM",
+			"process": {
+				"awaitingSignals": [],
+				"created": "2026-01-01T10:00:00+01:00",
+				"currentActivityId": "granska-ansokan",
+				"currentActivityName": "Granska ansokan",
+				"id": "ep-it-live",
+				"processInstanceId": "pi-it-live",
+				"processKey": "alkt-ansokan",
+				"processService": "pw-alkt",
+				"processStatus": "RUNNING",
+				"started": "2026-01-01T10:00:00+01:00"
+			},
+			"reporterUserId": "joe01doe",
+			"stakeholders": [],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "Errand running a process",
+			"touched": "2026-01-01T10:00:00+01:00",
+			"version": 0,
+			"namespace": "PROCESS-NAMESPACE",
+			"namespaceDisplayName": "Process namespace"
+		}
+	],
+	"empty": false,
+	"first": true,
+	"last": false,
+	"number": 0,
+	"numberOfElements": 1,
+	"pageable": {
+		"offset": 0,
+		"pageNumber": 0,
+		"pageSize": 1,
+		"paged": true,
+		"sort": [
+			{
+				"ascending": true,
+				"descending": false,
+				"direction": "ASC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "errandNumber"
+			}
+		],
+		"unpaged": false
+	},
+	"size": 1,
+	"sort": [
+		{
+			"ascending": true,
+			"descending": false,
+			"direction": "ASC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "errandNumber"
+		}
+	],
+	"totalElements": 2,
+	"totalPages": 2
+}

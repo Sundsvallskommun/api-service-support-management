@@ -23,6 +23,7 @@ public final class ErrandAccessSpecifications {
 
 	private static final String ID_ATTRIBUTE = "id";
 	private static final String REPORTER_USER_ID_ATTRIBUTE = "reporterUserId";
+	private static final String ASSIGNED_USER_ID_ATTRIBUTE = "assignedUserId";
 	private static final String ACCESS_LABELS_ATTRIBUTE = "accessLabels";
 	private static final String METADATA_LABEL_ID_ATTRIBUTE = "metadataLabelId";
 
@@ -63,6 +64,19 @@ public final class ErrandAccessSpecifications {
 		return (root, _, criteriaBuilder) -> isNull(adAccount)
 			? criteriaBuilder.disjunction()
 			: criteriaBuilder.equal(root.get(REPORTER_USER_ID_ATTRIBUTE), adAccount);
+	}
+
+	/**
+	 * Matches errands assigned to sent in user. A null user matches nothing, so an absent or non AD identifier can never
+	 * match errands assigned to no one.
+	 *
+	 * @param  adAccount ad account of the requesting user, or null
+	 * @return           specification matching errands assigned to sent in user
+	 */
+	public static Specification<ErrandEntity> isAssignedTo(String adAccount) {
+		return (root, _, criteriaBuilder) -> isNull(adAccount)
+			? criteriaBuilder.disjunction()
+			: criteriaBuilder.equal(root.get(ASSIGNED_USER_ID_ATTRIBUTE), adAccount);
 	}
 
 	/**

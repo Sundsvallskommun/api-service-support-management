@@ -39,12 +39,17 @@ import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecifications.isAssignedTo;
+import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecifications.isReportedBy;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.adAccountOf;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.highestLevel;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.toFieldGrants;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.writableFields;
+import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getAdUser;
 import static se.sundsvall.supportmanagement.service.util.ServiceUtil.getCallerIdentity;
 import static se.sundsvall.supportmanagement.service.util.SpecificationBuilder.withId;
+import static se.sundsvall.supportmanagement.service.util.SpecificationBuilder.withMunicipalityId;
+import static se.sundsvall.supportmanagement.service.util.SpecificationBuilder.withNamespace;
 
 @Service
 public class AccessControlService {
@@ -536,6 +541,36 @@ public class AccessControlService {
 
 		if (!authorized) {
 			throw Problem.valueOf(FORBIDDEN, ENTITY_NOT_ACCESSIBLE.formatted(getCallerIdentity()));
+		}
+	}
+
+	/**
+	 * Holds a caller identified by a verified token to what is theirs where the namespace itself decides nothing. A
+	 * token says who the caller is and nothing about what they may do, and anyone the identity provider issues one for
+	 * can present it, so a namespace without access control can not be left open to such a caller the way it is to a
+	 * caller named by the application calling.
+	 * <p>
+	 * In a namespace with access control on nothing is done here: its rules decide, in the operation itself. In a
+	 * namespace without it, only the person the errand is assigned to and the person who reported it are let through.
+	 * Anyone else is answered as for an errand that does not exist, so that the two can not be told apart.
+	 *
+	 * @param namespace      namespace
+	 * @param municipalityId municipality id
+	 * @param errandId       id of the errand
+	 */
+	public void verifyTokenCallerReach(final String namespace, final String municipalityId, final String errandId) {
+		if (namespaceConfigService.isAccessControlActive(namespace, municipalityId)) {
+			return;
+		}
+
+		final var adAccount = getAdUser();
+		final var own = nonNull(adAccount) && errandsRepository.exists(withId(errandId)
+			.and(withNamespace(namespace))
+			.and(withMunicipalityId(municipalityId))
+			.and(isAssignedTo(adAccount).or(isReportedBy(adAccount))));
+
+		if (!own) {
+			throw Problem.valueOf(NOT_FOUND, ENTITY_NOT_FOUND.formatted(errandId, namespace, municipalityId));
 		}
 	}
 
