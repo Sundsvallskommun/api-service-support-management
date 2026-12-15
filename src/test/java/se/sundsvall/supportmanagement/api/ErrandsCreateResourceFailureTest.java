@@ -267,8 +267,7 @@ class ErrandsCreateResourceFailureTest {
 		assertThat(response.getViolations()).extracting(Violation::field, Violation::message).containsExactlyInAnyOrder(
 			tuple("createErrand.errand.reporterUserId", "must not be blank"),
 			tuple("createErrand.errand.priority", "must not be null"),
-			tuple("createErrand.errand.status", "must not be blank"),
-			tuple("createErrand.errand.title", "must not be blank"));
+			tuple("createErrand.errand.status", "must not be blank"));
 
 		// Verification
 		verify(metadataServiceMock).findStatuses(any(), any(), any(Sort.class));
@@ -296,7 +295,6 @@ class ErrandsCreateResourceFailureTest {
 		assertThat(response.getViolations()).extracting(Violation::field, Violation::message).containsExactlyInAnyOrder(
 			tuple("createErrand.errand.classification.category", "must not be blank"),
 			tuple("createErrand.errand.classification.type", "must not be blank"),
-			tuple("createErrand.errand.title", "must not be blank"),
 			tuple("createErrand.errand.reporterUserId", "must not be blank"),
 			tuple("createErrand.errand.priority", "must not be null"),
 			tuple("createErrand.errand.status", "must not be blank"),
@@ -334,8 +332,7 @@ class ErrandsCreateResourceFailureTest {
 			tuple("createErrand.errand.classification", "not a valid category or type"),
 			tuple("createErrand.errand.priority", "must not be null"),
 			tuple("createErrand.errand.reporterUserId", "must not be blank"),
-			tuple("createErrand.errand.status", "must not be blank"),
-			tuple("createErrand.errand.title", "must not be blank"));
+			tuple("createErrand.errand.status", "must not be blank"));
 
 		// Verification
 		verify(metadataServiceMock).findStatuses(any(), any(), any(Sort.class));
