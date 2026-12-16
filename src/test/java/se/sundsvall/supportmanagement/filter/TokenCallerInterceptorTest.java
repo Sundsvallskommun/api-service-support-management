@@ -1,6 +1,7 @@
 package se.sundsvall.supportmanagement.filter;
 
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -11,6 +12,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import se.sundsvall.dept44.problem.ThrowableProblem;
+import se.sundsvall.dept44.support.Identifier;
 import se.sundsvall.supportmanagement.service.AccessControlService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,8 +22,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
-import static se.sundsvall.dept44.jwtverification.JwtVerificationFilter.VERIFIED_IDENTIFIER_ATTRIBUTE;
 import static se.sundsvall.dept44.problem.Problem.valueOf;
+import static se.sundsvall.dept44.support.Identifier.Type.AD_ACCOUNT;
 
 @ExtendWith(MockitoExtension.class)
 class TokenCallerInterceptorTest {
@@ -37,6 +39,11 @@ class TokenCallerInterceptorTest {
 	private TokenCallerInterceptor interceptor;
 
 	private final MockHttpServletResponse response = new MockHttpServletResponse();
+
+	@AfterEach
+	void tearDown() {
+		Identifier.remove();
+	}
 
 	@Test
 	void aCallerNamedInTheHeaderReachesWhatItReachedBefore() throws Exception {
@@ -97,9 +104,8 @@ class TokenCallerInterceptorTest {
 
 	private static MockHttpServletRequest request(final boolean identifiedByToken, final Map<String, String> pathVariables) {
 		final var request = new MockHttpServletRequest("GET", "/");
-		if (identifiedByToken) {
-			request.setAttribute(VERIFIED_IDENTIFIER_ATTRIBUTE, "person");
-		}
+		// A caller named in the header is the same identifier, only not verified
+		Identifier.set(Identifier.create().withType(AD_ACCOUNT).withValue("joe01doe").withVerified(identifiedByToken));
 		if (pathVariables != null) {
 			request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, pathVariables);
 		}

@@ -898,7 +898,7 @@ dept44:
         issuer: https://<identity-provider>
         audiences[0]: <the audience this service is registered as>
         required: false
-        identifier:
+        identity:
           claim: <the claim that holds the ad account>
 ```
 

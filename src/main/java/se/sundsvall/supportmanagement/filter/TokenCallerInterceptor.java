@@ -9,13 +9,12 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.dept44.support.Identifier;
 import se.sundsvall.supportmanagement.service.AccessControlService;
 
 import static java.util.Collections.emptyMap;
-import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
-import static se.sundsvall.dept44.jwtverification.JwtVerificationFilter.VERIFIED_IDENTIFIER_ATTRIBUTE;
 
 /**
  * Holds a caller identified by a verified token to the operations open to them.
@@ -55,7 +54,7 @@ public class TokenCallerInterceptor implements HandlerInterceptor {
 	@Override
 	public boolean preHandle(final HttpServletRequest request, final HttpServletResponse response, final Object handler) {
 		// Anything but a controller method serves no errand data: the documentation, the error page
-		if (isNull(request.getAttribute(VERIFIED_IDENTIFIER_ATTRIBUTE)) || !(handler instanceof final HandlerMethod handlerMethod)) {
+		if (Identifier.getVerified().isEmpty() || !(handler instanceof final HandlerMethod handlerMethod)) {
 			return true;
 		}
 

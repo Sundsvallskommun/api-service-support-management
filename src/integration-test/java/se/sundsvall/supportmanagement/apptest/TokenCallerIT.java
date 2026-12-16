@@ -92,7 +92,7 @@ class TokenCallerIT extends AbstractAppTest {
 		registry.add(verifier + "issuer", () -> ISSUER);
 		registry.add(verifier + "audiences[0]", () -> AUDIENCE);
 		registry.add(verifier + "required", () -> "false");
-		registry.add(verifier + "identifier.claim", () -> CLAIM);
+		registry.add(verifier + "identity.claim", () -> CLAIM);
 	}
 
 	@AfterAll
