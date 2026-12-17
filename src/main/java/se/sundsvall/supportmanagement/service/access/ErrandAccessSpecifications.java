@@ -5,6 +5,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.data.jpa.domain.Specification;
@@ -49,6 +50,29 @@ public final class ErrandAccessSpecifications {
 		}
 
 		return clauses.stream()
+			.reduce(Specification::or)
+			.orElse((_, _, criteriaBuilder) -> criteriaBuilder.disjunction());
+	}
+
+	/**
+	 * The errands sent in grant reaches by a route that may read every one of sent in properties, which is what a filter
+	 * or an ordering naming them is held to. An errand reached only by a route that may not is left out rather than the
+	 * request refused, so that neither a hit nor a miss says anything about it.
+	 *
+	 * @param  grant      grant resolved at read, see {@link NamespaceGrant#routes()}
+	 * @param  properties the properties of the errand a request names
+	 * @return            specification matching the errands the properties may be asked of
+	 */
+	public static Specification<ErrandEntity> withReadable(final NamespaceGrant grant, final Collection<String> properties) {
+		if (!grant.enforced()) {
+			return (_, _, criteriaBuilder) -> criteriaBuilder.conjunction();
+		}
+
+		return grant.routes().stream()
+			.filter(route -> new ReadableProperties(route.readable(), route.resources()).allowAll(properties))
+			.map(route -> isNull(route.excluded())
+				? withAccessControl(route.scope())
+				: withAccessControl(route.scope()).and(Specification.not(withAccessControl(route.excluded()))))
 			.reduce(Specification::or)
 			.orElse((_, _, criteriaBuilder) -> criteriaBuilder.disjunction());
 	}

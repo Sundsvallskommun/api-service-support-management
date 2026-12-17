@@ -910,7 +910,7 @@ it is.
 
 A token says who the person is and nothing about what they may do, and anyone the identity provider issues a token
 for can present one. So a caller identified by a token is held to more than a caller named in `X-Sent-By`
-(`TokenCallerInterceptor`):
+(`TokenCallerInterceptor` and `AccessControlService`):
 
 - **Only the operations marked `@OpenToTokenCaller`.** Every other operation answers `403`. The marked ones are:
 
@@ -926,9 +926,9 @@ for can present one. So a caller identified by a token is held to more than a ca
 - **In a namespace without it**, an errand is reached only by the person it is assigned to and the person who
   reported it. To anyone else it answers `404`, as an errand that does not exist.
 
-Before an operation is marked, make sure it holds the caller to what they may see in both kinds of namespace. An
-operation on one errand is held to the rule for a namespace without access control by the interceptor, provided its
-path names the errand `errandId`.
+Before an operation is marked, make sure it holds the caller to what they may see in both kinds of namespace. That
+holds for one that reads the errand through `AccessControlService`. The rule is part of the query that fetches the
+errand, so an errand that is reassigned is out of reach of its former handler at once.
 
 ### The errands of the caller
 
@@ -946,6 +946,10 @@ In a namespace with access control on, an errand is only returned if the caller 
 namespace, with the fields those rules give them. Drafts and soft deleted errands are left out unless `filter` names
 them, and `filter` and `sort` are those of the listing of a namespace. Without a sort the errands last touched come
 first.
+
+A `filter` or a `sort` can not be used to find out what a field holds that the caller is not shown. An errand is left
+out of the answer, and of the count, when the request names a property of a field withheld from the caller on that
+errand. The request is not refused, since the same property may be shown on the errands of another namespace.
 
 ## Process Integration
 

@@ -5,6 +5,8 @@ import com.turkraft.springfilter.parser.node.FilterNode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -33,6 +35,7 @@ import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecific
 import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecifications.isReportedBy;
 import static se.sundsvall.supportmanagement.service.mapper.ErrandMapper.toErrandWithAccessControl;
 import static se.sundsvall.supportmanagement.service.mapper.LabelClassificationMapper.applyClassificationDisplayNames;
+import static se.sundsvall.supportmanagement.service.util.ErrandFilters.propertiesNamedBy;
 import static se.sundsvall.supportmanagement.service.util.ErrandFilters.verifyFilterable;
 import static se.sundsvall.supportmanagement.service.util.ErrandFilters.verifySortable;
 import static se.sundsvall.supportmanagement.service.util.ServiceUtil.requireAdUser;
@@ -110,10 +113,11 @@ public class MyErrandsService {
 			.and(related)
 			.and(withDefaultLifecycle(filter))
 			.and(withDefaultDeleted(filter))
-			.and(withinReach(configs, municipalityId, user));
+			.and(withinReach(configs, municipalityId, user, propertiesNamedBy(filterNode, pageable)));
 		final var matches = repository.findAll(ofNullable(filter).map(baseFilter::and).orElse(baseFilter), sorted);
 
-		final var displayNames = new HashMap<String, String>();
+		// The database compares a namespace without regard to case, so an errand may spell its own in another
+		final var displayNames = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
 		configs.forEach(config -> displayNames.put(config.getNamespace(), config.getDisplayName()));
 		final var mappers = mappersByNamespace(matches.getContent(), municipalityId, user);
 		final var errands = matches.getContent().stream()
@@ -130,8 +134,12 @@ public class MyErrandsService {
 	 * The errands the caller reaches, namespace by namespace: every errand of a namespace without access control, and
 	 * those the rules of the namespace let them read where it is on. A namespace without a configuration is left out,
 	 * since an errand of it could not be mapped.
+	 * <p>
+	 * An errand whose fields the caller is not shown in full is left out when the request filters or sorts on one of those
+	 * withheld, since whether it is found, and where it is placed, would say what the field holds. The order of a request
+	 * without a sort is the service's own and not counted among them: the caller has no say in it.
 	 */
-	private Specification<ErrandEntity> withinReach(final List<NamespaceConfig> configs, final String municipalityId, final Identifier user) {
+	private Specification<ErrandEntity> withinReach(final List<NamespaceConfig> configs, final String municipalityId, final Identifier user, final Set<String> named) {
 		final var open = configs.stream()
 			.filter(config -> !config.isAccessControl())
 			.map(NamespaceConfig::getNamespace)
@@ -144,8 +152,13 @@ public class MyErrandsService {
 		return configs.stream()
 			.filter(NamespaceConfig::isAccessControl)
 			.map(NamespaceConfig::getNamespace)
-			.map(namespace -> withNamespace(namespace).and(accessControlService.withAccessControl(namespace, municipalityId, user, ProtectedResource.ERRAND, LR)))
+			.map(namespace -> withNamespace(namespace).and(withinRules(namespace, municipalityId, user, named)))
 			.reduce(inOpenNamespace, Specification::or);
+	}
+
+	private Specification<ErrandEntity> withinRules(final String namespace, final String municipalityId, final Identifier user, final Set<String> named) {
+		final var reached = accessControlService.withAccessControl(namespace, municipalityId, user, ProtectedResource.ERRAND, LR);
+		return named.isEmpty() ? reached : reached.and(accessControlService.withReadable(namespace, municipalityId, user, named));
 	}
 
 	/**

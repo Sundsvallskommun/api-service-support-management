@@ -1,5 +1,7 @@
 package se.sundsvall.supportmanagement.service.access;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -8,6 +10,7 @@ import se.sundsvall.supportmanagement.model.enums.ErrandField;
 import se.sundsvall.supportmanagement.model.enums.ProtectedResource;
 
 import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 
 /**
  * What one user holds in one namespace at one access level, resolved without an errand in hand.
@@ -87,6 +90,49 @@ public record NamespaceGrant(boolean enforced, LabelRoute labels, LabelRoute lim
 	 */
 	public AccessScope reporterScope() {
 		return new AccessScope(true, null, isNull(reporter) ? null : reporter.adAccount());
+	}
+
+	/**
+	 * One route of the grant, with the errands it answers for and what may be read of them.
+	 *
+	 * @param scope     the errands the route reaches
+	 * @param excluded  errands to leave out of it although the scope reaches them, because another route holds them at a
+	 *                  level exposing something else. Null when there are none
+	 * @param readable  what may be read of an errand of the route, null when nothing restricts it
+	 * @param resources the errand scoped resources reached on every errand of the route
+	 */
+	public record Route(AccessScope scope, AccessScope excluded, Map<ErrandField, Set<String>> readable, Set<ProtectedResource> resources) {}
+
+	/**
+	 * The routes errands are looked for on, widest first: the errands the labels cover at read, those they cover at
+	 * limited read, and those the user reported. A route the grant does not open is left out, and so is one reaching
+	 * nothing. Only for a grant that is enforced, and one resolved at read, since the first route otherwise holds errands
+	 * at less than the fields it comes with.
+	 */
+	public List<Route> routes() {
+		final var routes = new ArrayList<Route>();
+		final var covered = nonNull(labels) && labels.reachesAnything() ? scopeOf(labels) : null;
+		final var limited = nonNull(limitedLabels) && limitedLabels.reachesAnything() ? scopeOf(limitedLabels) : null;
+
+		if (nonNull(covered)) {
+			routes.add(new Route(covered, null, labels.readable(), labels.resources()));
+		}
+		if (nonNull(limited)) {
+			// The labels of a level are a subset of those below it, so the limited route reaches the covered errands as
+			// well - and those are held at the level, not at limited read. Leaving them out is what keeps a limited read
+			// from widening what may be searched of an errand the user holds in full.
+			routes.add(new Route(limited, covered, limitedLabels.readable(), limitedLabels.resources()));
+		}
+		if (nonNull(reporter)) {
+			// The same holds for the errands the user reported: the reporter fields are what the mapper gives an errand
+			// neither label set covers, so the route may only reach those. Reaching the covered errands too would let a
+			// search match on a field the mapper then leaves out of the answer, which is the hit telling what the field
+			// holds. The limited labels are a superset of the ones at read, so leaving them out leaves the covered errands
+			// out as well.
+			routes.add(new Route(reporterScope(), nonNull(limited) ? limited : covered, reporter.readable(), reporter.resources()));
+		}
+
+		return List.copyOf(routes);
 	}
 
 	/**

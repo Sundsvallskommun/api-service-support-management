@@ -46,7 +46,6 @@ import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.LR;
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.R;
 import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.RW;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.entry;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -1655,45 +1654,5 @@ class AccessControlServiceTest {
 			() -> accessControlService.verifyNamespaceAuthorization(NAMESPACE, MUNICIPALITY_ID, ProtectedResource.NAMESPACE_CONFIG, RW));
 
 		assertThat(exception.getStatus()).isEqualTo(FORBIDDEN);
-	}
-
-	@Test
-	void verifyTokenCallerReachLeavesANamespaceWithAccessControlToItsRules() {
-		when(namespaceConfigServiceMock.isAccessControlActive(NAMESPACE, MUNICIPALITY_ID)).thenReturn(true);
-
-		assertThatCode(() -> accessControlService.verifyTokenCallerReach(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID)).doesNotThrowAnyException();
-
-		verifyNoInteractions(errandsRepositoryMock);
-	}
-
-	@Test
-	void verifyTokenCallerReachLetsTheCallerThroughToTheirOwnErrand() {
-		Identifier.set(adUser());
-		when(errandsRepositoryMock.exists(ArgumentMatchers.<Specification<ErrandEntity>>any())).thenReturn(true);
-
-		assertThatCode(() -> accessControlService.verifyTokenCallerReach(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID)).doesNotThrowAnyException();
-	}
-
-	@Test
-	void verifyTokenCallerReachAnswersAsForNoErrandWhenItIsSomeoneElses() {
-		Identifier.set(adUser());
-		when(errandsRepositoryMock.exists(ArgumentMatchers.<Specification<ErrandEntity>>any())).thenReturn(false);
-
-		final var exception = assertThrows(ThrowableProblem.class,
-			() -> accessControlService.verifyTokenCallerReach(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID));
-
-		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
-		assertThat(exception.getDetail()).isEqualTo("An errand with id 'errandId' could not be found in namespace 'namespace' for municipality with id 'municipalityId'");
-	}
-
-	@Test
-	void verifyTokenCallerReachLetsACallerThatIsNoAdAccountThroughToNothing() {
-		Identifier.set(Identifier.create().withType(Identifier.Type.PARTY_ID).withValue("81471222-5798-11e9-ae24-57fa13b361e1"));
-
-		final var exception = assertThrows(ThrowableProblem.class,
-			() -> accessControlService.verifyTokenCallerReach(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID));
-
-		assertThat(exception.getStatus()).isEqualTo(NOT_FOUND);
-		verifyNoInteractions(errandsRepositoryMock);
 	}
 }

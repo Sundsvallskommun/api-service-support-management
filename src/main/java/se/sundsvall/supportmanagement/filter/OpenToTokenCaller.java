@@ -11,8 +11,9 @@ import java.lang.annotation.Target;
  * see {@link TokenCallerInterceptor}.
  * <p>
  * Before an operation is marked, make sure it holds the caller to what they may see: by the access control of the
- * namespace where that is on, and to their own errands where it is not. An operation on one errand is held to the
- * latter by the interceptor, as long as its path names the errand {@code errandId}.
+ * namespace where that is on, and to their own errands where it is not. Both hold for an operation that reads the
+ * errand through {@link se.sundsvall.supportmanagement.service.AccessControlService}, whose specification says which
+ * errands the caller reaches.
  */
 @Documented
 @Target(ElementType.METHOD)
