@@ -870,6 +870,87 @@ it is reported as `allKeys: true` and overstates what the write paths accept. No
 `AccessControlSpecificationParityTest` holds the in-memory answer this endpoint reports to the JPA specification that
 actually guards every endpoint, so the two cannot drift apart.
 
+## A caller identified by a token
+
+The caller of a request is the identifier in `X-Sent-By`, which the calling application writes. The service takes it
+at its word: an application that may call the service may name anyone. That is how the case workers' own application
+calls, and it decides for itself which namespaces a person is let into, from the groups of their login.
+
+A caller can also be identified by a token of their own, issued by the organisation's identity provider for this
+service. The token is verified here, against the provider's keys, and the caller is read from it. A value sent in
+`X-Sent-By` is then ignored. An application that passes a person's token on names no one itself, and cannot act as
+anyone but the person who is signed in to it.
+
+### Turning it on
+
+Nothing changes until dept44's JWT verification is configured with a verifier that names the caller (the dept44
+README, "The caller, from a verified JWT"):
+
+```yaml
+dept44:
+  jwt-verification:
+    enabled: true
+    verifiers:
+      person:
+        header-name: x-jwt-ad
+        jwk-set-uris:
+          - https://<identity-provider>/keys
+        issuer: https://<identity-provider>
+        audiences[0]: <the audience this service is registered as>
+        required: false
+        identity:
+          claim: <the claim that holds the ad account>
+```
+
+`required: false` keeps the callers that send `X-Sent-By` and no token working as before. The claim has to hold the
+same value those callers send as the ad account, since it is compared with `assignedUserId` and `reporterUserId` as
+it is.
+
+### What such a caller reaches
+
+A token says who the person is and nothing about what they may do, and anyone the identity provider issues a token
+for can present one. So a caller identified by a token is held to more than a caller named in `X-Sent-By`
+(`TokenCallerInterceptor` and `AccessControlService`):
+
+- **Only the operations marked `@OpenToTokenCaller`.** Every other operation answers `403`. The marked ones are:
+
+  |                       Operation                        |                    Answers with                     |
+  |--------------------------------------------------------|-----------------------------------------------------|
+  | `GET /{municipalityId}/errands/mine`                   | The caller's errands, across namespaces             |
+  | `GET /{municipalityId}/{namespace}/errands/{errandId}` | One errand                                          |
+  | `GET /{municipalityId}/{namespace}/metadata`           | The display names of statuses, categories and types |
+
+- **In a namespace with access control on**, the rules of the namespace decide what the caller reaches, as for any
+  caller.
+
+- **In a namespace without it**, an errand is reached only by the person it is assigned to and the person who
+  reported it. To anyone else it answers `404`, as an errand that does not exist.
+
+Before an operation is marked, make sure it holds the caller to what they may see in both kinds of namespace. That
+holds for one that reads the errand through `AccessControlService`. The rule is part of the query that fetches the
+errand, so an errand that is reassigned is out of reach of its former handler at once.
+
+### The errands of the caller
+
+`GET /{municipalityId}/errands/mine?relation={assigned|group|reported}` answers with the errands of the caller in
+every namespace of the municipality, as the page of a namespace does, with `namespace` and `namespaceDisplayName`
+added to each errand. It is open to any caller that is an ad account, identified by a token or not.
+
+| `relation` |                                                Returns the errands                                                |
+|------------|-------------------------------------------------------------------------------------------------------------------|
+| `assigned` | assigned to the caller                                                                                            |
+| `reported` | reported by the caller                                                                                            |
+| `group`    | none, for now. Which groups a person belongs to is not known to the service, so no queue can be said to be theirs |
+
+In a namespace with access control on, an errand is only returned if the caller also reaches it by the rules of that
+namespace, with the fields those rules give them. Drafts and soft deleted errands are left out unless `filter` names
+them, and `filter` and `sort` are those of the listing of a namespace. Without a sort the errands last touched come
+first.
+
+A `filter` or a `sort` can not be used to find out what a field holds that the caller is not shown. An errand is left
+out of the answer, and of the count, when the request names a property of a field withheld from the caller on that
+errand. The request is not refused, since the same property may be shown on the errands of another namespace.
+
 ## Process Integration
 
 A namespace can have its errands driven by a case handling process running in a process engine. Like access control,

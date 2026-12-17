@@ -25073,6 +25073,113 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/errands/mine:
+    get:
+      tags:
+      - Errands
+      summary: Read the errands of the caller
+      description: "The errands of the caller in every namespace of the municipality, each with the namespace it belongs to. The caller is the ad account the request is made by. In a namespace with access control on, an errand is only returned if the caller also reaches it by the rules of that namespace, and with the fields those rules give them. Drafts and soft deleted errands are left out unless the filter names them. Sorted by when the errands were last touched, latest first, unless a sort is given. The relation group answers with an empty page for now: which groups a person belongs to is not known to the service."
+      operationId: findMyErrands
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: relation
+        in: query
+        description: "What ties the errands to the caller: assigned to them, assigned to a group of theirs and to no person, or reported by them"
+        required: true
+        schema:
+          type: string
+          enum:
+          - assigned
+          - group
+          - reported
+          pattern: assigned|group|reported
+      - name: filter
+        in: query
+        description: "Syntax description: [spring-filter](https://github.com/turkraft/spring-filter/blob/85730f950a5f8623159cc0eb4d737555f9382bb7/README.md#syntax)"
+        required: false
+        schema:
+          type: string
+        example: status:'ONGOING' and created>'2022-09-08T12:00:00.000+02:00'
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: X-Request-Group-Id
+        in: header
+        description: "Optional UUID that groups related events and notifications for this operation. If omitted, no grouping is applied."
+        required: false
+        schema:
+          type: string
+          format: uuid
+        example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+      - name: X-Trigger-Process
+        in: header
+        description: "Set to 'false' by a process engine writing to an errand it is itself running, to keep the write from waking that process again. An omitted header, and any other value, wakes it. Disregarded for ad account identities, whose writes always wake the process."
+        required: false
+        schema:
+          type: string
+        example: "false"
+      - name: X-notify
+        in: header
+        description: "Set to false to keep the operation from notifying the subscribers of the errand, on any channel. A change to the errand itself then notifies no one directly either, while a change to a note still notifies the users it would notify directly. Any other value, or leaving the header out, notifies as usual."
+        required: false
+        schema:
+          type: boolean
+          default: true
+        example: false
+      responses:
+        "200":
+          description: Successful Operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageNamespacedErrand"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Forbidden — the request is not made by an ad account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /namespace-configs:
     get:
       tags:
@@ -26204,68 +26311,7 @@ components:
           examples:
           - 2000-10-31T01:30:00.000+02:00
           readOnly: true
-    JsonNode:
-      type: object
-      properties:
-        empty:
-          type: boolean
-        array:
-          type: boolean
-        "null":
-          type: boolean
-        object:
-          type: boolean
-        float:
-          type: boolean
-        nodeType:
-          type: string
-          enum:
-          - ARRAY
-          - BINARY
-          - BOOLEAN
-          - MISSING
-          - "NULL"
-          - NUMBER
-          - OBJECT
-          - POJO
-          - STRING
-        integralNumber:
-          type: boolean
-        string:
-          type: boolean
-        missingNode:
-          type: boolean
-        valueNode:
-          type: boolean
-        pojo:
-          type: boolean
-        floatingPointNumber:
-          type: boolean
-        short:
-          type: boolean
-        int:
-          type: boolean
-        long:
-          type: boolean
-        double:
-          type: boolean
-        bigDecimal:
-          type: boolean
-        bigInteger:
-          type: boolean
-        textual:
-          type: boolean
-          deprecated: true
-        boolean:
-          type: boolean
-        binary:
-          type: boolean
-        container:
-          type: boolean
-        number:
-          type: boolean
-        embeddedValue:
-          type: boolean
+    JsonNode: {}
     JsonParameter:
       type: object
       description: JSON Parameter model
@@ -31993,4 +32039,240 @@ components:
         count:
           type: integer
           format: int64
+    NamespacedErrand:
+      type: object
+      description: "An errand, as it is read in its own namespace, together with the namespace it belongs to"
+      properties:
+        namespace:
+          type: string
+          description: Namespace the errand belongs to
+          example: MY_NAMESPACE
+          readOnly: true
+        namespaceDisplayName:
+          type: string
+          description: Display name of the namespace
+          example: My namespace
+          readOnly: true
+        id:
+          type: string
+          description: Unique id for the errand
+          examples:
+          - f0882f1d-06bc-47fd-b017-1d8307f5ce95
+          readOnly: true
+        errandNumber:
+          type: string
+          description: Unique number for the errand
+          examples:
+          - KC-23010001
+          readOnly: true
+        title:
+          type: string
+          description: Title for the errand
+          examples:
+          - Title for the errand
+        priority:
+          $ref: "#/components/schemas/Priority"
+        stakeholders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stakeholder"
+        externalTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExternalTag"
+          uniqueItems: true
+        parameters:
+          type: array
+          description: Parameters for the errand
+          items:
+            $ref: "#/components/schemas/Parameter"
+        jsonParameters:
+          type: array
+          description: JSON parameters for the errand
+          items:
+            $ref: "#/components/schemas/JsonParameter"
+        classification:
+          $ref: "#/components/schemas/Classification"
+        status:
+          type: string
+          description: Status for the errand
+          examples:
+          - NEW_CASE
+        lifecycle:
+          type: string
+          description: "Life cycle of the errand, the same in every namespace and independent of its status. DRAFT - the errand is being prepared: no process is started or woken for it, no action is created, nothing is communicated about it, no one is notified about it, it is not handed over, and a search leaves it out unless its filter names lifecycle. ACTIVE - the errand is handled as any errand is. Left out on create, the errand is ACTIVE. A draft is made active by a patch setting ACTIVE, which starts a process the labels start on their own, unless the patch asks not to wake the process. Made active, everything on the errand is told of as new: every label on it, the ancestors of its labels included, its assignee, its status and its phase are logged as events, and its actions are created as for a new errand. An active errand never becomes a draft again."
+          enum:
+          - DRAFT
+          - ACTIVE
+          examples:
+          - ACTIVE
+        resolution:
+          type: string
+          description: "Resolution status for closed errands. When the namespace config validates RESOLUTION_CODE, it must be one of the resolution codes registered for the namespace, case ignored and deprecated codes included, otherwise the value can be set to anything. An empty value clears it"
+          examples:
+          - FIXED
+        description:
+          type: string
+          description: Errand description text
+          examples:
+          - Order cake for everyone
+        channel:
+          type: string
+          description: The channel from which the errand originated
+          examples:
+          - THE_CHANNEL
+          maxLength: 255
+        reporterUserId:
+          type: string
+          description: User id for the person which has created the errand
+          examples:
+          - joe01doe
+        assignedUserId:
+          type: string
+          description: Id for the user which currently is assigned to the errand if
+            a user is assigned
+          examples:
+          - joe01doe
+        assignedGroupId:
+          type: string
+          description: Id for the group which is currently assigned to the errand
+            if a group is assigned
+          examples:
+          - hardware support
+        escalationEmail:
+          type: string
+          format: email
+          description: Email address used for escalation of errand
+          examples:
+          - joe.doe@email.com
+        contactReason:
+          type: string
+          description: Contact reason for the errand
+          examples:
+          - The printer is not working
+        contactReasonDescription:
+          type: string
+          description: Contact reason description for the errand
+          examples:
+          - The printer is not working since the power cord is missing
+          maxLength: 4096
+        suspension:
+          $ref: "#/components/schemas/Suspension"
+          description: Suspension information
+        businessRelated:
+          type: boolean
+          description: Flag to indicate if the errand is business related
+          examples:
+          - true
+        labels:
+          type: array
+          description: List of labels for the errand. Every label must belong to the
+            namespace of the errand
+          items:
+            $ref: "#/components/schemas/ErrandLabel"
+        phases:
+          type: array
+          description: Phase history for the errand
+          items:
+            $ref: "#/components/schemas/ErrandPhase"
+          readOnly: true
+        activePhaseId:
+          type: string
+          description: Phase metadata ID to assign as the active phase on the errand
+          examples:
+          - b5b2e4c0-1234-5678-9abc-def012345678
+          writeOnly: true
+        activeNotifications:
+          type: array
+          description: List of active notifications for the errand
+          items:
+            $ref: "#/components/schemas/Notification"
+          readOnly: true
+        actions:
+          type: array
+          description: List of pending actions for the errand
+          items:
+            $ref: "#/components/schemas/ErrandAction"
+          readOnly: true
+        process:
+          $ref: "#/components/schemas/ErrandProcess"
+          description: "The process driving this errand, and its state. Null for a namespace that runs no processes, and for an errand that never had one. Shows the live process when the errand has one, and otherwise the most recent, so that a start which failed is visible as a failure instead of as an errand without a process."
+          readOnly: true
+        measures:
+          type: array
+          description: List of measures for the errand
+          items:
+            $ref: "#/components/schemas/Measure"
+        created:
+          type: string
+          format: date-time
+          description: Timestamp when errand was created
+          examples:
+          - 2000-10-31T01:30:00.000+02:00
+          readOnly: true
+        modified:
+          type: string
+          format: date-time
+          description: Timestamp when errand was last modified
+          examples:
+          - 2000-10-31T01:30:00.000+02:00
+          readOnly: true
+        touched:
+          type: string
+          format: date-time
+          description: Timestamp when errand was last touched (created or modified)
+          examples:
+          - 2000-10-31T01:30:00.000+02:00
+          readOnly: true
+        deleted:
+          type: string
+          format: date-time
+          description: "Timestamp when the errand was soft deleted. Null for an errand that is not. A soft deleted errand is left out of every read until it is restored, but for a listing whose filter names deleted, e.g. deleted is not null."
+          examples:
+          - 2000-10-31T01:30:00.000+02:00
+          readOnly: true
+        deletedBy:
+          type: string
+          description: The user who soft deleted the errand. Null for an errand that
+            is not soft deleted
+          examples:
+          - joe01doe
+          readOnly: true
+        version:
+          type: integer
+          format: int64
+          description: Optimistic locking version of the errand
+          readOnly: true
+    PageNamespacedErrand:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/NamespacedErrand"
+        number:
+          type: integer
+          format: int32
+        sort:
+          $ref: "#/components/schemas/SortObject"
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        last:
+          type: boolean
+        empty:
+          type: boolean
   securitySchemes: {}

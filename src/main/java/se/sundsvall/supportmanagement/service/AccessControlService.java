@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
 import se.sundsvall.supportmanagement.api.model.errand.Errand;
 import se.sundsvall.supportmanagement.api.model.errand.ExternalTag;
@@ -34,11 +35,14 @@ import se.sundsvall.supportmanagement.service.config.NamespaceConfigService;
 import se.sundsvall.supportmanagement.service.mapper.ErrandMapper;
 import se.sundsvall.supportmanagement.service.mapper.ErrandParameterMapper;
 
+import static generated.se.sundsvall.accessmapper.Access.AccessLevelEnum.R;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecifications.isAssignedTo;
+import static se.sundsvall.supportmanagement.service.access.ErrandAccessSpecifications.isReportedBy;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.adAccountOf;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.highestLevel;
 import static se.sundsvall.supportmanagement.service.access.NamespaceGrantResolver.toFieldGrants;
@@ -447,10 +451,45 @@ public class AccessControlService {
 	 * @param  user           user
 	 * @param  resource       resource being guarded
 	 * @param  required       lowest access level accepted for the operation
-	 * @return                specification if access control is enabled on namespace, conjunction otherwise
+	 * @return                specification if access control is enabled on namespace. Otherwise what is theirs for a user
+	 *                        identified by a verified token, see {@link #isHeldToOwn}, and conjunction for any other
 	 */
 	public Specification<ErrandEntity> withAccessControl(String namespace, String municipalityId, Identifier user, ProtectedResource resource, Access.AccessLevelEnum required) {
-		return ErrandAccessSpecifications.withAccessControl(accessScope(namespace, municipalityId, user, resource, required));
+		return withAccessControl(accessScope(namespace, municipalityId, user, resource, required), user);
+	}
+
+	private static Specification<ErrandEntity> withAccessControl(final AccessScope scope, final Identifier user) {
+		if (isHeldToOwn(scope, user)) {
+			final var adAccount = adAccountOf(user);
+			return isAssignedTo(adAccount).or(isReportedBy(adAccount));
+		}
+		return ErrandAccessSpecifications.withAccessControl(scope);
+	}
+
+	/**
+	 * Whether the user is held to what is theirs since the namespace itself decides nothing. A token says who the caller
+	 * is and nothing about what they may do, and anyone the identity provider issues one for can present it, so a
+	 * namespace without access control can not be left open to such a caller the way it is to a caller named by the
+	 * application calling. Only the person an errand is assigned to and the person who reported it reach it.
+	 * <p>
+	 * In a namespace with access control on its rules decide, as for any caller.
+	 */
+	private static boolean isHeldToOwn(final AccessScope scope, final Identifier user) {
+		return !scope.enforced() && nonNull(user) && user.isVerified();
+	}
+
+	/**
+	 * Creates specification filter leaving out every errand sent in properties may not be asked of, since the user is not
+	 * shown the fields they belong to. To be combined with {@link #withAccessControl}, which says what the user reaches.
+	 *
+	 * @param  namespace      namespace
+	 * @param  municipalityId municipality id
+	 * @param  user           user
+	 * @param  properties     the properties of the errand the filter and the ordering of a request name
+	 * @return                specification if access control is enabled on namespace, conjunction otherwise
+	 */
+	public Specification<ErrandEntity> withReadable(final String namespace, final String municipalityId, final Identifier user, final Collection<String> properties) {
+		return ErrandAccessSpecifications.withReadable(namespaceGrant(namespace, municipalityId, user, R), properties);
 	}
 
 	/**
@@ -515,9 +554,22 @@ public class AccessControlService {
 	}
 
 	private ErrandEntity findAccessibleErrand(final String namespace, final String municipalityId, final String errandId, ProtectedResource resource, Access.AccessLevelEnum required) {
+		final var user = Identifier.get();
+		final var scope = accessScope(namespace, municipalityId, user, resource, required);
+
 		return errandsRepository
-			.findOne(withId(errandId).and(withAccessControl(namespace, municipalityId, Identifier.get(), resource, required)))
-			.orElseThrow(() -> Problem.valueOf(FORBIDDEN, ENTITY_NOT_ACCESSIBLE.formatted(getCallerIdentity())));
+			.findOne(withId(errandId).and(withAccessControl(scope, user)))
+			.orElseThrow(() -> notReached(scope, user, namespace, municipalityId, errandId));
+	}
+
+	/**
+	 * What a user who does not reach an errand is answered. One held to their own errands is answered as for an errand
+	 * that does not exist, so that the two can not be told apart.
+	 */
+	private static ThrowableProblem notReached(final AccessScope scope, final Identifier user, final String namespace, final String municipalityId, final String errandId) {
+		return isHeldToOwn(scope, user)
+			? Problem.valueOf(NOT_FOUND, ENTITY_NOT_FOUND.formatted(errandId, namespace, municipalityId))
+			: Problem.valueOf(FORBIDDEN, ENTITY_NOT_ACCESSIBLE.formatted(getCallerIdentity()));
 	}
 
 	/**
@@ -532,10 +584,12 @@ public class AccessControlService {
 	 */
 	public void verifyExistingErrandAndAuthorization(final String namespace, final String municipalityId, final String id, ProtectedResource resource, Access.AccessLevelEnum required) {
 		verifyExistingErrand(id, namespace, municipalityId, false, false);
-		final var authorized = errandsRepository.exists(withId(id).and(withAccessControl(namespace, municipalityId, Identifier.get(), resource, required)));
+		final var user = Identifier.get();
+		final var scope = accessScope(namespace, municipalityId, user, resource, required);
+		final var authorized = errandsRepository.exists(withId(id).and(withAccessControl(scope, user)));
 
 		if (!authorized) {
-			throw Problem.valueOf(FORBIDDEN, ENTITY_NOT_ACCESSIBLE.formatted(getCallerIdentity()));
+			throw notReached(scope, user, namespace, municipalityId, id);
 		}
 	}
 

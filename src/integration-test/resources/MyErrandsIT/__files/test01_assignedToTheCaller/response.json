@@ -1,0 +1,339 @@
+{
+	"content": [
+		{
+			"actions": [],
+			"activeNotifications": [
+				{
+					"acknowledged": true,
+					"content": "content-2",
+					"created": "2023-12-31T23:59:59.999+01:00",
+					"createdBy": "created_by-2",
+					"description": "description-2",
+					"errandId": "cc236cf1-c00f-4479-8341-ecf5dd90b5b9",
+					"errandNumber": "KC-23020002",
+					"expires": "2024-12-31T23:59:59.999Z",
+					"globalAcknowledged": false,
+					"id": "3b0a942d-b618-4b4f-8144-575d66e58170",
+					"modified": "2023-12-31T23:59:59.999+01:00",
+					"ownerFullName": "owner_full_name-2",
+					"ownerId": "owner_id-2",
+					"type": "type-2"
+				}
+			],
+			"assignedGroupId": "ASSIGNED_GROUP_ID-1",
+			"assignedUserId": "ASSIGNED_USER_ID-1",
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2022-02-01T12:00:00+01:00",
+			"errandNumber": "KC-23020002",
+			"externalTags": [
+				{
+					"key": "KEY-3",
+					"value": "VALUE-3"
+				}
+			],
+			"id": "cc236cf1-c00f-4479-8341-ecf5dd90b5b9",
+			"jsonParameters": [],
+			"labels": [],
+			"lifecycle": "ACTIVE",
+			"measures": [],
+			"modified": "2022-04-01T12:00:00+02:00",
+			"parameters": [],
+			"phases": [],
+			"priority": "LOW",
+			"reporterUserId": "REPORTER_USER_ID-1",
+			"stakeholders": [
+				{
+					"contactChannels": [],
+					"externalId": "def57969-9b83-4e54-9351-667dc896a19d",
+					"externalIdType": "PRIVATE",
+					"parameters": []
+				}
+			],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "TITLE-1",
+			"touched": "2022-04-01T12:00:00+02:00",
+			"version": 0,
+			"namespace": "NAMESPACE-1",
+			"namespaceDisplayName": "Namespace 1"
+		},
+		{
+			"actions": [],
+			"activeNotifications": [
+				{
+					"acknowledged": false,
+					"content": "content-1-c",
+					"created": "2023-12-31T23:59:59.999+01:00",
+					"createdBy": "created_by-1",
+					"description": "description-1-c",
+					"errandId": "ec677eb3-604c-4935-bff7-f8f0b500c8f4",
+					"errandNumber": "KC-23020001",
+					"expires": "2024-12-31T23:59:59.999Z",
+					"globalAcknowledged": false,
+					"id": "27e2d65d-e0d1-4b4c-b0ac-9bcc872977a9",
+					"modified": "2023-12-31T23:59:59.999+01:00",
+					"ownerFullName": "owner_full_name-1",
+					"ownerId": "owner_id-1",
+					"type": "type-1"
+				},
+				{
+					"acknowledged": false,
+					"content": "content-1-a",
+					"created": "2023-12-31T23:59:59.999+01:00",
+					"createdBy": "created_by-1",
+					"description": "description-1-a",
+					"errandId": "ec677eb3-604c-4935-bff7-f8f0b500c8f4",
+					"errandNumber": "KC-23020001",
+					"expires": "2024-12-31T23:59:59.999Z",
+					"globalAcknowledged": false,
+					"id": "3ec421e9-56d1-4e47-9160-259d8dbe6a50",
+					"modified": "2023-12-31T23:59:59.999+01:00",
+					"ownerFullName": "owner_full_name-1",
+					"ownerId": "owner_id-1",
+					"type": "type-1"
+				},
+				{
+					"acknowledged": false,
+					"content": "content-1-b",
+					"created": "2023-12-31T23:59:59.999+01:00",
+					"createdBy": "created_by-1",
+					"description": "description-1-b",
+					"errandId": "ec677eb3-604c-4935-bff7-f8f0b500c8f4",
+					"errandNumber": "KC-23020001",
+					"expires": "2024-12-31T23:59:59.999Z",
+					"globalAcknowledged": false,
+					"id": "5049e4d5-0969-4cb5-b6a6-6a3d3d057dfc",
+					"modified": "2023-12-31T23:59:59.999+01:00",
+					"ownerFullName": "owner_full_name-1",
+					"ownerId": "owner_id-1",
+					"type": "type-1"
+				},
+				{
+					"acknowledged": false,
+					"content": "content-1-d",
+					"created": "2023-12-31T23:59:59.999+01:00",
+					"createdBy": "created_by-1",
+					"description": "description-1-d",
+					"errandId": "ec677eb3-604c-4935-bff7-f8f0b500c8f4",
+					"errandNumber": "KC-23020001",
+					"expires": "2024-12-31T23:59:59.999Z",
+					"globalAcknowledged": false,
+					"id": "627fa5b9-e75c-4bff-b6d5-93511a5565a1",
+					"modified": "2023-12-31T23:59:59.999+01:00",
+					"ownerFullName": "owner_full_name-1",
+					"ownerId": "owner_id-1",
+					"type": "type-1"
+				}
+			],
+			"assignedGroupId": "ASSIGNED_GROUP_ID-1",
+			"assignedUserId": "ASSIGNED_USER_ID-1",
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2022-01-01T12:00:00+01:00",
+			"errandNumber": "KC-23020001",
+			"escalationEmail": "ESCALATION_EMAIL_1",
+			"externalTags": [
+				{
+					"key": "KEY-1",
+					"value": "VALUE-1"
+				},
+				{
+					"key": "KEY-2",
+					"value": "VALUE-2"
+				}
+			],
+			"id": "ec677eb3-604c-4935-bff7-f8f0b500c8f4",
+			"jsonParameters": [
+				{
+					"key": "formData",
+					"schemaId": "test-schema-1.0",
+					"value": {
+						"firstName": "John",
+						"lastName": "Doe"
+					},
+					"version": 0
+				}
+			],
+			"labels": [],
+			"lifecycle": "ACTIVE",
+			"measures": [
+				{
+					"addedByRole": "ROLE-1",
+					"addedByUser": "joe01doe",
+					"created": "2024-01-10T12:00:00+01:00",
+					"description": "Detailed description of measure 1",
+					"goal": "Improve response time",
+					"id": "ee000000-0000-0000-0000-000000000100",
+					"plannedComplete": "2024-02-15T10:00:00+01:00",
+					"plannedStart": "2024-01-15T10:00:00+01:00",
+					"responsibleUser": "joe01doe",
+					"status": "ACTIVE",
+					"type": "MEASURE-1",
+					"version": 0
+				},
+				{
+					"accept": "TRUE",
+					"acceptMotivation": "Approved after review",
+					"addedByRole": "ROLE-2",
+					"addedByUser": "jane11dane",
+					"created": "2024-01-10T12:00:00+01:00",
+					"description": "Follow-up description",
+					"executed": "2024-03-15T14:00:00+01:00",
+					"goal": "Follow up on progress",
+					"id": "ee000000-0000-0000-0000-000000000101",
+					"modified": "2024-03-16T09:00:00+01:00",
+					"plannedComplete": "2024-04-01T08:00:00+02:00",
+					"plannedStart": "2024-03-01T08:00:00+01:00",
+					"responsibleUser": "jane11dane",
+					"status": "COMPLETED",
+					"type": "MEASURE-2",
+					"version": 0
+				}
+			],
+			"parameters": [
+				{
+					"displayName": "Displayname 1",
+					"group": "A",
+					"key": "key1",
+					"values": [
+						"value1",
+						"value2"
+					],
+					"version": 0
+				},
+				{
+					"displayName": "Displayname 2",
+					"group": "A",
+					"key": "key2",
+					"values": [],
+					"version": 0
+				}
+			],
+			"phases": [
+				{
+					"displayName": "Registrering",
+					"ended": "2023-06-02T12:00:00+02:00",
+					"name": "REGISTRATION",
+					"phaseId": "a1b2c3d4-1111-2222-3333-444455556666",
+					"started": "2023-06-01T12:00:00+02:00"
+				},
+				{
+					"displayName": "Utredning",
+					"ended": "2023-06-03T12:00:00+02:00",
+					"name": "INVESTIGATION",
+					"phaseId": "b2c3d4e5-1111-2222-3333-444455556666",
+					"started": "2023-06-02T12:00:00+02:00"
+				}
+			],
+			"priority": "LOW",
+			"reporterUserId": "REPORTER_USER_ID-1",
+			"stakeholders": [
+				{
+					"address": "ADDRESS-2",
+					"careOf": "CARE_OF-2",
+					"contactChannels": [],
+					"country": "COUNTRY-2",
+					"externalId": "01e159b4-724d-40f9-91a4-9a7d021b8563",
+					"externalIdType": "PRIVATE",
+					"firstName": "FIRST_NAME-1",
+					"lastName": "LAST_NAME-1",
+					"parameters": [],
+					"role": "ROLE-2",
+					"zipCode": "ZIP_CODE-2"
+				},
+				{
+					"address": "ADDRESS-1",
+					"careOf": "CARE_OF-1",
+					"contactChannels": [
+						{
+							"type": "TYPE-1",
+							"value": "VALUE-1"
+						}
+					],
+					"country": "COUNTRY-1",
+					"externalId": "USER_ID",
+					"externalIdType": "EMPLOYEE",
+					"firstName": "FIRST_NAME-1",
+					"lastName": "LAST_NAME-1",
+					"parameters": [
+						{
+							"displayName": "Parameter X",
+							"key": "parameterX",
+							"values": [
+								"value-x1",
+								"value-x2"
+							]
+						}
+					],
+					"role": "ROLE-1",
+					"zipCode": "ZIP_CODE-1"
+				}
+			],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "TITLE-1",
+			"touched": "2022-01-01T12:00:00+01:00",
+			"version": 0,
+			"namespace": "NAMESPACE-1",
+			"namespaceDisplayName": "Namespace 1"
+		}
+	],
+	"empty": false,
+	"first": true,
+	"last": true,
+	"number": 0,
+	"numberOfElements": 2,
+	"pageable": {
+		"offset": 0,
+		"pageNumber": 0,
+		"pageSize": 20,
+		"paged": true,
+		"sort": [
+			{
+				"ascending": false,
+				"descending": true,
+				"direction": "DESC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "touched"
+			},
+			{
+				"ascending": true,
+				"descending": false,
+				"direction": "ASC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "id"
+			}
+		],
+		"unpaged": false
+	},
+	"size": 20,
+	"sort": [
+		{
+			"ascending": false,
+			"descending": true,
+			"direction": "DESC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "touched"
+		},
+		{
+			"ascending": true,
+			"descending": false,
+			"direction": "ASC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "id"
+		}
+	],
+	"totalElements": 2,
+	"totalPages": 1
+}

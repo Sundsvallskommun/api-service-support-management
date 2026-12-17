@@ -28,6 +28,7 @@ import se.sundsvall.supportmanagement.service.HandoverPreviewService;
 import se.sundsvall.supportmanagement.service.HandoverService;
 import se.sundsvall.supportmanagement.service.LabelClassificationService;
 import se.sundsvall.supportmanagement.service.MetadataService;
+import se.sundsvall.supportmanagement.service.MyErrandsService;
 import se.sundsvall.supportmanagement.service.NoteService;
 import se.sundsvall.supportmanagement.service.NotificationService;
 import se.sundsvall.supportmanagement.service.ProcessCommandService;
@@ -91,6 +92,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 	MessageExchangeIntegrationConfigService.class,
 	MessageExchangeSyncConfigService.class,
 	MetadataService.class,
+	MyErrandsService.class,
 	NamespaceConfigService.class,
 	NoteService.class,
 	NotificationService.class,

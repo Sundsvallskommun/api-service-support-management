@@ -1,0 +1,203 @@
+{
+	"content": [
+		{
+			"actions": [],
+			"activeNotifications": [],
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2026-01-01T10:00:00+01:00",
+			"errandNumber": "PN-26010001",
+			"externalTags": [],
+			"id": "aa000000-0000-0000-0000-0000000000a1",
+			"jsonParameters": [],
+			"labels": [],
+			"lifecycle": "ACTIVE",
+			"measures": [],
+			"parameters": [],
+			"phases": [],
+			"priority": "MEDIUM",
+			"process": {
+				"awaitingSignals": [],
+				"created": "2026-01-01T10:00:00+01:00",
+				"currentActivityId": "granska-ansokan",
+				"currentActivityName": "Granska ansokan",
+				"id": "ep-it-live",
+				"processInstanceId": "pi-it-live",
+				"processKey": "alkt-ansokan",
+				"processService": "pw-alkt",
+				"processStatus": "RUNNING",
+				"started": "2026-01-01T10:00:00+01:00"
+			},
+			"reporterUserId": "joe01doe",
+			"stakeholders": [],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "Errand running a process",
+			"touched": "2026-01-01T10:00:00+01:00",
+			"version": 0,
+			"namespace": "PROCESS-NAMESPACE",
+			"namespaceDisplayName": "Process namespace"
+		},
+		{
+			"actions": [],
+			"activeNotifications": [],
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2026-01-01T10:00:00+01:00",
+			"errandNumber": "PN-26010002",
+			"externalTags": [],
+			"id": "aa000000-0000-0000-0000-0000000000a2",
+			"jsonParameters": [],
+			"labels": [],
+			"lifecycle": "ACTIVE",
+			"measures": [],
+			"parameters": [],
+			"phases": [],
+			"priority": "MEDIUM",
+			"reporterUserId": "joe01doe",
+			"stakeholders": [],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "Errand without a process",
+			"touched": "2026-01-01T10:00:00+01:00",
+			"version": 0,
+			"namespace": "PROCESS-NAMESPACE",
+			"namespaceDisplayName": "Process namespace"
+		},
+		{
+			"actions": [],
+			"activeNotifications": [],
+			"assignedGroupId": "hardware support",
+			"assignedUserId": "jane11dane",
+			"businessRelated": false,
+			"classification": {
+				"category": "CATEGORY-1",
+				"type": "TYPE-1"
+			},
+			"created": "2023-04-26T15:48:17.124+02:00",
+			"description": "Order cake for everyone",
+			"errandNumber": "KC-23020006",
+			"escalationEmail": "joe.doe@email.com",
+			"externalTags": [],
+			"id": "147d355f-dc94-4fde-a4cb-9ddd16cb1946",
+			"jsonParameters": [],
+			"labels": [
+				{
+					"classification": "DEEPSUBTYPE",
+					"displayName": "DEEPSUBTYPE-DISPLAY-NAME-2",
+					"id": "0eb1f695-48b1-40fd-af8c-b277c37db2d4",
+					"resourceName": "DEEPSUBTYPE-2",
+					"resourcePath": "CATEGORY-1/TYPE-2/SUBTYPE-4/DEEPSUBTYPE-2",
+					"version": 0
+				},
+				{
+					"classification": "DEEPSUBTYPE",
+					"displayName": "DEEPSUBTYPE-DISPLAY-NAME-1",
+					"id": "ffe5f120-6a3b-4404-ace8-8ea87b559907",
+					"resourceName": "DEEPSUBTYPE-1",
+					"resourcePath": "CATEGORY-1/TYPE-2/SUBTYPE-4/DEEPSUBTYPE-1",
+					"version": 0
+				}
+			],
+			"lifecycle": "ACTIVE",
+			"measures": [],
+			"modified": "2023-04-26T16:05:08.806+02:00",
+			"parameters": [],
+			"phases": [],
+			"priority": "HIGH",
+			"reporterUserId": "joe01doe",
+			"resolution": "FIXED",
+			"stakeholders": [
+				{
+					"address": "155 Country Lane, Cottington",
+					"careOf": "Ford Prefect",
+					"contactChannels": [],
+					"country": "United Kingdom",
+					"externalId": "cb20c51f-fcf3-42c0-b613-de563634a8ec",
+					"externalIdType": "PRIVATE",
+					"firstName": "Aurthur",
+					"lastName": "Dent",
+					"parameters": [],
+					"role": "CAKE-BAKER",
+					"zipCode": "12345"
+				},
+				{
+					"address": "Northern skies",
+					"contactChannels": [],
+					"country": "Norway",
+					"externalId": "cb20c51f-fcf3-42c0-b613-de563634a8ec",
+					"externalIdType": "PRIVATE",
+					"firstName": "Slartibartfast",
+					"lastName": "Magrathea",
+					"parameters": [],
+					"role": "CAKE-EATER",
+					"zipCode": "23456"
+				}
+			],
+			"status": "STATUS-1",
+			"suspension": {},
+			"title": "It is my birthday",
+			"touched": "2023-04-26T16:05:08.806+02:00",
+			"version": 0,
+			"namespace": "NAMESPACE-1",
+			"namespaceDisplayName": "Namespace 1"
+		}
+	],
+	"empty": false,
+	"first": true,
+	"last": true,
+	"number": 0,
+	"numberOfElements": 3,
+	"pageable": {
+		"offset": 0,
+		"pageNumber": 0,
+		"pageSize": 20,
+		"paged": true,
+		"sort": [
+			{
+				"ascending": false,
+				"descending": true,
+				"direction": "DESC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "touched"
+			},
+			{
+				"ascending": true,
+				"descending": false,
+				"direction": "ASC",
+				"ignoreCase": false,
+				"nullHandling": "NATIVE",
+				"property": "id"
+			}
+		],
+		"unpaged": false
+	},
+	"size": 20,
+	"sort": [
+		{
+			"ascending": false,
+			"descending": true,
+			"direction": "DESC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "touched"
+		},
+		{
+			"ascending": true,
+			"descending": false,
+			"direction": "ASC",
+			"ignoreCase": false,
+			"nullHandling": "NATIVE",
+			"property": "id"
+		}
+	],
+	"totalElements": 3,
+	"totalPages": 1
+}

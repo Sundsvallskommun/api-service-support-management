@@ -1,0 +1,11 @@
+{
+	"violations": [
+		{
+			"field": "findMyErrands.relation",
+			"message": "must be one of assigned, group or reported"
+		}
+	],
+	"status": 400,
+	"title": "Constraint Violation",
+	"type": "https://github.com/Sundsvallskommun/dept44/problems/constraint-violation"
+}

@@ -3,9 +3,11 @@ package se.sundsvall.supportmanagement.service.util;
 import com.turkraft.springfilter.parser.node.FilterNode;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.supportmanagement.integration.db.model.DecisionEntity;
 import se.sundsvall.supportmanagement.integration.db.model.ErrandEntity;
@@ -62,6 +64,14 @@ public final class ErrandFilters {
 				throw Problem.valueOf(BAD_REQUEST, NOT_SORTABLE.formatted(association));
 			});
 		}
+	}
+
+	/**
+	 * @return every property of the errand the filter or the ordering of the request names, whichever way it is spelled
+	 */
+	public static Set<String> propertiesNamedBy(final FilterNode filter, final Pageable pageable) {
+		return Stream.concat(FilterFields.fieldsOf(filter), pageable.getSort().stream().map(Sort.Order::getProperty))
+			.collect(Collectors.toSet());
 	}
 
 	// A field anywhere in the tree. spring-filter asks whether a collection is empty and how large it is with a field
